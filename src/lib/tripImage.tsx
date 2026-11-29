@@ -193,7 +193,7 @@ export async function instagramImageResponse(id: string, quoteIn: string | null)
     if (!texts.some((x) => norm(x).includes(norm(quote)))) return new Response('That quote is not in this trip', { status: 400 });
   }
   const key = crypto.createHash('sha1').update(quote).digest('hex').slice(0, 10);
-  const file = path.join(CACHE_DIR, `${id}-ig-${key}-${t.updatedAt.getTime()}.png`);
+  const file = path.join(CACHE_DIR, `${id}-ig2-${key}-${t.updatedAt.getTime()}.png`);
   try {
     const buf = await fs.promises.readFile(file);
     return new Response(new Uint8Array(buf), { headers: HEADERS });
@@ -211,8 +211,8 @@ export async function instagramImageResponse(id: string, quoteIn: string | null)
     { name: 'Serif', data: serif, weight: 400 as const, style: 'normal' as const },
     { name: 'Mono', data: mono, weight: 400 as const, style: 'normal' as const },
   ];
-  const photoH = quote ? 700 : 860;
-  const qSize = quote.length > 110 ? 40 : quote.length > 70 ? 46 : 54;
+  const photoH = quote ? (quote.length > 110 ? 760 : 820) : 900;
+  const qSize = quote.length > 110 ? 40 : quote.length > 70 ? 46 : 58;
   const tSize = title.length > 40 ? 44 : 56;
 
   const drawn = new ImageResponse(

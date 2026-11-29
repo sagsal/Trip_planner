@@ -193,6 +193,20 @@ const SITE = 'https://tripshare.org';
   }
   await desk.close();
 
+  // Instagram images: a trip with one of its own lines, and a fixed "share your trip" card
+  for (const [name, url] of [
+    ['ig-quote', `${SITE}/og/ig/cmwa1ao180001l0nqmrrkj8jg.png?q=${encodeURIComponent('Condesa is now my favorite neighborhood in the world!')}`],
+    ['ig-plain', `${SITE}/og/ig/cmwjihgbl000ll0tpfavu7l9h.png`],
+    ['ig-badquote', `${SITE}/og/ig/cmwa1ao180001l0nqmrrkj8jg.png?q=${encodeURIComponent('words not in the trip')}`],
+    ['ask-been', `${SITE}/og/ask/been-somewhere.png`],
+  ]) {
+    try {
+      const r = await fetch(url);
+      console.log(name, r.status, r.headers.get('content-type'));
+      if (r.ok) require('fs').writeFileSync(`out/${name}.png`, Buffer.from(await r.arrayBuffer()));
+    } catch (e) { console.log(name, 'failed', e.message); }
+  }
+
   // The trip's share card and Pinterest pin images
   if (multi) {
     for (const [name, q] of [['og-card', ''], ['og-pin', '?f=pin'], ['og-card-single', '']]) {

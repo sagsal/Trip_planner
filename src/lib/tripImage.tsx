@@ -1,5 +1,6 @@
 import { ImageResponse } from 'next/og';
 import os from 'os';
+import crypto from 'crypto';
 import fs from 'fs';
 import path from 'path';
 import { prisma } from '@/lib/prisma';
@@ -160,4 +161,158 @@ async function drawTripImage(id: string, pin: boolean): Promise<Response> {
     ),
     { width: 1200, height: 630, fonts: fontList }
   );
+}
+
+/* ------------------------------------------------------------------ */
+/* Instagram: 1080×1350 (4:5), optionally with a real line from the trip */
+
+const norm = (s: string) => s.replace(/[“”"]/g, '"').replace(/[‘’]/g, "'").replace(/\s+/g, ' ').trim().toLowerCase();
+
+/**
+ * /og/ig/<id>.png?q=<quote> — the trip for an Instagram post. The quote must be words that appear in the trip
+ * itself (its comments or a place's notes), so nobody can put other words on our images.
+ */
+export async function instagramImageResponse(id: string, quoteIn: string | null): Promise<Response> {
+  if (!/^[A-Za-z0-9_-]{5,64}$/.test(id || '')) return new Response('Not found', { status: 404 });
+  const t = await prisma.trip.findUnique({
+    where: { id },
+    select: {
+      title: true, isPublic: true, isDraft: true, updatedAt: true, coverImageUrl: true, countries: true, tripType: true, startDate: true, endDate: true, description: true,
+      user: { select: { blockedAt: true } },
+      cities_data: {
+        select: { name: true, numberOfDays: true, hotels: { select: { review: true } }, restaurants: { select: { review: true } }, activities: { select: { review: true } } },
+        orderBy: { createdAt: 'asc' },
+      },
+    },
+  }).catch(() => null);
+  if (!t || !t.isPublic || t.isDraft || t.user?.blockedAt) return new Response('Not found', { status: 404 });
+
+  let quote = (quoteIn || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  if (quote) {
+    const texts = [t.description || '', ...t.cities_data.flatMap((c) => [...c.hotels, ...c.restaurants, ...c.activities].map((p) => p.review || ''))];
+    if (!texts.some((x) => norm(x).includes(norm(quote)))) return new Response('That quote is not in this trip', { status: 400 });
+  }
+  const key = crypto.createHash('sha1').update(quote).digest('hex').slice(0, 10);
+  const file = path.join(CACHE_DIR, `${id}-ig-${key}-${t.updatedAt.getTime()}.png`);
+  try {
+    const buf = await fs.promises.readFile(file);
+    return new Response(new Uint8Array(buf), { headers: HEADERS });
+  } catch {}
+
+  const cities = t.cities_data || [];
+  const days = daysFromDates(t.startDate, t.endDate) || cities.reduce((n, c) => n + (c.numberOfDays || 0), 0);
+  const country = list(t.countries).join(' · ');
+  const kicker = [country, days ? `${days} days` : '', t.tripType || ''].filter(Boolean).join(' · ').toUpperCase();
+  const route = cities.length < 2 ? '' : cities.map((c) => c.name).slice(0, 4).join(' → ').toUpperCase();
+  const title = t.title.length > 70 ? `${t.title.slice(0, 68)}…` : t.title;
+  const img = await photo(t.coverImageUrl, 1080);
+  const { serif, mono } = loadFonts();
+  const fonts = [
+    { name: 'Serif', data: serif, weight: 400 as const, style: 'normal' as const },
+    { name: 'Mono', data: mono, weight: 400 as const, style: 'normal' as const },
+  ];
+  const photoH = quote ? 700 : 860;
+  const qSize = quote.length > 110 ? 40 : quote.length > 70 ? 46 : 54;
+  const tSize = title.length > 40 ? 44 : 56;
+
+  const drawn = new ImageResponse(
+    (
+      <div style={{ width: 1080, height: 1350, display: 'flex', flexDirection: 'column', background: PAPER, color: INK }}>
+        <div style={{ display: 'flex', borderBottom: `2px solid ${INK}` }}>
+          {img ? (
+            // eslint-disable-next-line @next/next/no-img-element
+            <img src={img} width={1080} height={photoH} style={{ width: 1080, height: photoH, objectFit: 'cover' }} />
+          ) : (
+            <div style={{ width: 1080, height: photoH, display: 'flex', alignItems: 'center', justifyContent: 'center', background: '#E9E4DA', color: QUIET, fontFamily: 'Mono', fontSize: 30, letterSpacing: 4 }}>
+              {(country || 'A REAL TRIP').toUpperCase()}
+            </div>
+          )}
+        </div>
+        <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, padding: '40px 64px 40px' }}>
+          <div style={{ display: 'flex', fontFamily: 'Mono', fontSize: 24, letterSpacing: 3, color: TEAL }}>{kicker}</div>
+          {quote ? (
+            <div style={{ display: 'flex', flexDirection: 'column', marginTop: 20 }}>
+              <div style={{ display: 'flex', fontFamily: 'Serif', fontSize: qSize, lineHeight: 1.18 }}>{`“${quote}”`}</div>
+              <div style={{ display: 'flex', fontFamily: 'Mono', fontSize: 24, letterSpacing: 2, color: QUIET, marginTop: 22 }}>{`— FROM “${title.toUpperCase()}”`}</div>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', marginTop: 18 }}>
+              <div style={{ display: 'flex', fontFamily: 'Serif', fontSize: tSize, lineHeight: 1.08 }}>{title}</div>
+              {route && <div style={{ display: 'flex', fontFamily: 'Mono', fontSize: 24, letterSpacing: 2, color: QUIET, marginTop: 20 }}>{route}</div>}
+            </div>
+          )}
+          <div style={{ display: 'flex', flexGrow: 1 }} />
+          <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: `1px solid ${RULE}`, paddingTop: 22, fontFamily: 'Mono', fontSize: 24, letterSpacing: 3 }}>
+            <span style={{ color: QUIET }}>A REAL TRIP, DAY BY DAY</span>
+            <span>TRIPSHARE.ORG</span>
+          </div>
+        </div>
+      </div>
+    ),
+    { width: 1080, height: 1350, fonts }
+  );
+  const buf = Buffer.from(await drawn.arrayBuffer());
+  try {
+    await fs.promises.mkdir(CACHE_DIR, { recursive: true });
+    await fs.promises.writeFile(file, buf);
+  } catch {}
+  return new Response(new Uint8Array(buf), { headers: HEADERS });
+}
+
+/** Fixed cards that invite people to share (no trip): /og/ask/<key>.png */
+const ASKS: Record<string, { kicker: string; head: string; sub: string }> = {
+  'been-somewhere': {
+    kicker: 'A LIBRARY OF REAL TRIPS',
+    head: 'Been somewhere good?',
+    sub: 'Paste your trip notes and AI does the typing. Five minutes, and the next traveler planning that place gets the real story.',
+  },
+  'founding': {
+    kicker: 'FOUNDING CONTRIBUTORS',
+    head: 'Be one of the first 50',
+    sub: 'Share one trip you’ve taken and help build the largest database of real itineraries from actual trips.',
+  },
+  'why': {
+    kicker: 'WHY TRIPSHARE',
+    head: 'Not ads. Not top-ten lists. Real trips.',
+    sub: 'Where people actually stayed, ate and explored, day by day, and what they’d skip.',
+  },
+};
+
+export async function askCardResponse(key: string): Promise<Response> {
+  const a = ASKS[key];
+  if (!a) return new Response('Not found', { status: 404 });
+  const file = path.join(CACHE_DIR, `ask-${key}-v1.png`);
+  try {
+    const buf = await fs.promises.readFile(file);
+    return new Response(new Uint8Array(buf), { headers: HEADERS });
+  } catch {}
+  const { serif, mono } = loadFonts();
+  const fonts = [
+    { name: 'Serif', data: serif, weight: 400 as const, style: 'normal' as const },
+    { name: 'Mono', data: mono, weight: 400 as const, style: 'normal' as const },
+  ];
+  const drawn = new ImageResponse(
+    (
+      <div style={{ width: 1080, height: 1350, display: 'flex', flexDirection: 'column', background: PAPER, color: INK, padding: 72 }}>
+        <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, border: `2px solid ${INK}`, padding: '72px 64px' }}>
+          <div style={{ display: 'flex', fontFamily: 'Mono', fontSize: 28, letterSpacing: 4, color: TEAL }}>{a.kicker}</div>
+          <div style={{ display: 'flex', fontFamily: 'Serif', fontSize: a.head.length > 28 ? 84 : 104, lineHeight: 1.04, marginTop: 40 }}>{a.head}</div>
+          <div style={{ display: 'flex', fontFamily: 'Serif', fontSize: 40, lineHeight: 1.35, color: '#3A4A54', marginTop: 44 }}>{a.sub}</div>
+          <div style={{ display: 'flex', flexGrow: 1 }} />
+          <div style={{ display: 'flex', alignSelf: 'flex-start', background: INK, color: PAPER, fontFamily: 'Mono', fontSize: 30, letterSpacing: 4, padding: '26px 40px' }}>SHARE A TRIP →</div>
+        </div>
+        <div style={{ display: 'flex', justifyContent: 'space-between', paddingTop: 28, fontFamily: 'Mono', fontSize: 26, letterSpacing: 3 }}>
+          <span style={{ color: QUIET }}>FREE · NO ADS</span>
+          <span>TRIPSHARE.ORG</span>
+        </div>
+      </div>
+    ),
+    { width: 1080, height: 1350, fonts }
+  );
+  const buf = Buffer.from(await drawn.arrayBuffer());
+  try {
+    await fs.promises.mkdir(CACHE_DIR, { recursive: true });
+    await fs.promises.writeFile(file, buf);
+  } catch {}
+  return new Response(new Uint8Array(buf), { headers: HEADERS });
 }

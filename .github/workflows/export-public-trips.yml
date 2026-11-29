@@ -1,0 +1,16 @@
+name: Export public trips
+# Run by hand: saves the public, shared trips (the same data anyone can read on the site) as a download, for writing social posts
+on:
+  workflow_dispatch:
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          curl -s -m 60 "https://tripshare.org/api/trips?public=true&limit=100" -o trips.json
+          echo "bytes: $(wc -c < trips.json)"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: public-trips
+          path: trips.json
+          retention-days: 3

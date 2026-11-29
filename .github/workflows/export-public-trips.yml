@@ -1,16 +1,18 @@
 name: Export public trips
-# Run by hand: saves the public, shared trips (the same data anyone can read on the site) as a download, for writing social posts
+# Run by hand: saves the public, shared trips (the same data anyone can read on the site) to the "exports" branch, for writing social posts
 on:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   export:
     runs-on: ubuntu-latest
     steps:
       - run: |
+          mkdir out && cd out
           curl -s -m 60 "https://tripshare.org/api/trips?public=true&limit=100" -o trips.json
           echo "bytes: $(wc -c < trips.json)"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: public-trips
-          path: trips.json
-          retention-days: 3
+          git init -q -b exports
+          git config user.name "export bot"; git config user.email "export-bot@users.noreply.github.com"
+          git add trips.json && git commit -qm "Public trips export"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" exports

@@ -18,7 +18,7 @@ const STEPS: { title: string; body: ReactNode }[] = [
     title: 'Give us your notes, however they are',
     body: <>
       On <Link href="/trips/import" className="underline underline-offset-2">Share a trip</Link>, paste anything you have: phone notes, an itinerary email,
-      a message you sent a friend. Or upload a spreadsheet or Word document, or forward the email to <b>trips@tripshare.org</b>.
+      a message you sent a friend. Or upload a spreadsheet or Word document.
       Rather type it yourself? There’s a form for that too.
     </>,
   },

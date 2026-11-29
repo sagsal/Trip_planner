@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
+import { FEATURES } from '@/lib/features';
 import { Upload, FileSpreadsheet, AlertTriangle, ArrowRight, ArrowLeft, Sparkles } from 'lucide-react';
 import { readSpreadsheet, readFileAsText, rowsToTrip, IMPORT_STORAGE_KEY, type ImportedTrip } from '@/lib/tripImport';
 
@@ -235,13 +236,13 @@ export default function ImportTripPage() {
         {/* Other ways */}
         <h2 className="font-mono text-[11px] tracking-[0.14em] text-[#5B6A73] font-normal pb-3 border-b border-[#13212B]">OTHER WAYS TO SHARE</h2>
         <ul>
-          <li className="py-4 border-b border-[#E2DDD5] flex flex-wrap gap-x-6 gap-y-2 items-center justify-between">
+          {FEATURES.emailIn && <li className="py-4 border-b border-[#E2DDD5] flex flex-wrap gap-x-6 gap-y-2 items-center justify-between">
             <div className="min-w-0 flex-[1_1_260px]">
               <p className="font-serif text-xl">Email it to us</p>
               <p className="text-sm text-[#5B6A73]">Forward an itinerary or booking email to <b className="text-[#13212B]">trips@tripshare.org</b> from the address you signed up with. We’ll email you a draft to check.</p>
             </div>
             <a href="mailto:trips@tripshare.org?subject=My%20trip" className={`${BTN} border border-[#13212B] hover:bg-[#13212B] hover:text-[#F8F6F1]`}>Open email</a>
-          </li>
+          </li>}
           <li className="py-4 border-b border-[#E2DDD5] flex flex-wrap gap-x-6 gap-y-2 items-center justify-between">
             <div className="min-w-0 flex-[1_1_260px]">
               <p className="font-serif text-xl">Talk it through</p>

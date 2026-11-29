@@ -13,6 +13,8 @@ export const FEATURES = {
   aiFinder: false,
   /** The guided tour with voiceover */
   tour: false,
+  /** "Email your trip to trips@tripshare.org": switch on once inbound email (MX, Resend receiving, webhook) is set up */
+  emailIn: false,
   /** Destinations in the menu (the pages stay live for search engines) */
   destinationsInMenu: false,
 } as const;

@@ -1,162 +1,118 @@
 import Link from 'next/link';
-import TourButton from '@/components/TourButton';
 import type { ReactNode } from 'react';
 
+/**
+ * How it works: the guide to sharing a trip, and what the site is for.
+ * (The longer guide covering My plans and Advice is in the branch snapshot/full-site-2026-11-30.)
+ */
 export const metadata = {
-  title: 'How to use · tripshare',
-  description: 'A quick guide to adding your trips, importing your notes, browsing other travelers’ trips, planning in My plans and getting feedback.',
+  title: 'How it works · tripshare',
+  description: 'tripshare is building the largest database of real itineraries from actual trips. Here’s how to share yours in about five minutes.',
 };
 
-type Step = { title: string; body: ReactNode };
-type Section = { id: string; icon: string; title: string; intro: string; steps: Step[]; tip?: ReactNode };
+const MONO = 'font-mono uppercase tracking-[0.12em]';
 
-const SECTIONS: Section[] = [
+const STEPS: { title: string; body: ReactNode }[] = [
+  { title: 'Create a free account', body: <>Just your name, email and a password. No card, no ads.</> },
   {
-    id: 'start',
-    icon: '👋',
-    title: 'Getting started',
-    intro: 'A free account lets you save trips, collect ideas and share with other travelers.',
-    steps: [
-      { title: 'Create an account', body: <>Tap <b>Menu → Create an account</b> and enter your name, email and a password.</> },
-      { title: 'Find your way around', body: <>The <b>Menu</b> at the top right has everything. The <b><b>Plans</b> button</b> next to it shows how many places you’ve saved.</> },
-      { title: 'Your account page', body: <>After signing in you land on <b>My account & trips</b>: buttons to add or import a trip, and a list of all your trips (drafts, private and shared).</> },
-    ],
+    title: 'Give us your notes, however they are',
+    body: <>
+      On <Link href="/trips/import" className="underline underline-offset-2">Share a trip</Link>, paste anything you have: phone notes, an itinerary email,
+      a message you sent a friend. Or upload a spreadsheet or Word document, or forward the email to <b>trips@tripshare.org</b>.
+      Rather type it yourself? There’s a form for that too.
+    </>,
   },
   {
-    id: 'add',
-    icon: '🧳',
-    title: 'Add a trip',
-    intro: 'Record a trip day by day — where you stayed, ate and what you did. Save it as a draft any time and come back to it.',
-    steps: [
-      { title: 'Trip information', body: <>Choose the <b>Region</b> and <b>Type of trip</b> (couple, family, multi-generational…) and your <b>dates</b>. The number of days is worked out for you, and the trip is named automatically from its countries and cities.</> },
-      { title: 'Flights', body: <>Under <b>Getting there</b> and <b>Getting home</b>, add one line per flight — e.g. YYZ → JFK, then JFK → ATH — and pick the airline from the list.</> },
-      { title: 'Countries and cities', body: <>Pick a country, then <b>Add a city</b> with how many days you spent there. Add more cities, or another country.</> },
-      { title: 'How you got to each city', body: <>In each city, choose ✈️ flight, 🚗 car, ⛴️ boat, 🚆 train or 🚌 bus and add the details.</> },
-      { title: 'Where you stayed', body: <>Tap <b>Add hotel or rental</b>. For a hotel, start typing its name and pick it from the list. For an Airbnb or VRBO, choose <b>Rental</b> and type a name (pasting the link is optional).</> },
-      { title: 'Each day', body: <>Add restaurants and activities to the day you did them. Start typing a name and pick from the suggestions — the address, photo and map link fill in for you. Add your star rating and review.</> },
-      { title: 'Cover photo', body: <>In Trip information, tap <b>Choose a cover photo</b> and pick a picture of the country.</> },
-      { title: 'Save', body: <><b>Save as draft</b> to finish later (drafts are only visible to you), or <b>Save Trip</b> to share it with everyone.</> },
-    ],
-    tip: <>Can’t remember a name? Under any hotel, restaurant or activity search, tap <b>✨ Describe it</b> and write what you remember — “the vegetarian place on Parque España” or “across from the Hyatt”. Tap a photo to see it bigger before choosing.</>,
+    title: 'Check what AI typed up',
+    body: <>AI sorts your notes into cities and days: where you stayed, where you ate and what you did. It tells you what it wasn’t sure about. Fix anything and add a line or two in your own words.</>,
   },
   {
-    id: 'import',
-    icon: '✨',
-    title: 'Import your notes',
-    intro: 'Already have your trip in a spreadsheet, a Word document or an email? Let the site fill in the form for you.',
-    steps: [
-      { title: 'Open the import page', body: <>On your account page tap <b>Import your notes</b> (or <b>Menu → Import your notes</b>).</> },
-      { title: 'Upload or paste', body: <>Upload an Excel, CSV or Word file — any layout is fine — or paste your notes into the box. It can take up to a minute for big files.</> },
-      { title: 'Check and continue', body: <>You’ll see the cities, days and places it found, plus anything worth checking. Tap <b>Fill in the trip form</b>, review it, and save.</> },
-    ],
-    tip: <>Nothing is saved until you press Save — so you can always fix anything the reader got wrong.</>,
+    title: 'Publish it',
+    body: <>Your trip joins the library for anyone planning the same place. Or keep it as a draft, or private, until you’re ready.</>,
   },
-  {
-    id: 'browse',
-    icon: '🧭',
-    title: 'Browse other travelers’ trips',
-    intro: 'See real itineraries day by day, with photos, ratings and honest reviews.',
-    steps: [
-      { title: 'Find a trip', body: <>Tap <b>Menu → Browse trips</b> and open any trip that catches your eye.</> },
-      { title: 'Read it day by day', body: <>Each city shows where they stayed, how they got there, and what they did and ate on each day — with links to Google Maps or Airbnb.</> },
-    ],
-  },
-  {
-    id: 'sandbox',
-    icon: '📦',
-    title: 'Plan with My plans',
-    intro: 'Your planning space. Collect ideas from any trip while you plan as many future trips as you like.',
-    steps: [
-      { title: 'Save what you like', body: <>On any trip, tap <b>＋</b> next to a hotel, restaurant or activity — or <b>Save this day</b> / <b>Save this city</b> to grab a whole itinerary.</> },
-      { title: 'Choose which trip it’s for', body: <>Pick one of your planned trips, start a new one (e.g. “Greece 2027”), or keep it in <b>Saved ideas</b> to decide later.</> },
-      { title: 'Organise your plan', body: <>Open My plans and tap a trip. <b>Plan</b> shows where you’ll stay and each day; <b>Ideas</b> holds places not on a day yet — use <b>Add to day</b>. Tap <b>⋯</b> on a place to add a note, move it or remove it, and <b>✨ Fill with AI</b> to build days for you.</> },
-      { title: 'Turn it into a trip', body: <>When you’re ready, open the trip’s <b>⋯</b> menu and choose <b>Turn into a trip to share</b>. Everything is filled into a new draft trip — after you travel, add your own ratings and reviews and share it.</> },
-    ],
-    tip: <>Each saved place keeps the original traveler’s rating and review, and a link back to their trip.</>,
-  },
-  {
-    id: 'feedback',
-    icon: '💬',
-    title: 'Ask for advice on your plans',
-    intro: 'Ask fellow members what they think before you go — and help them with theirs.',
-    steps: [
-      { title: 'Ask for advice', body: <>In My plans, open a planned trip and go to the <b>Advice</b> tab. Add what you’d like advice on (e.g. “Is 4 days in Bogotá too many?”) and tap <b>Share for feedback</b>.</> },
-      { title: 'Members weigh in', body: <>Your plan appears in <b>Menu → Advice</b>. Members can comment on the whole trip, a city or a single place — “too many days”, “I’d skip it”, or <b>Go here instead…</b> with the actual hotel or restaurant.</> },
-      { title: 'Use the best ideas', body: <>New suggestions show as <b>💬 new</b> on your trip. In the Advice tab, tap <b>Accept & swap</b> or <b>Accept & add</b> and your plan updates itself, or <b>Set aside</b> the rest. Close feedback whenever you like.</> },
-      { title: 'Help others plan', body: <>Open <b>Advice</b>, pick a trip and tap <b>React</b> on any place, or <b>Agree</b> with advice you like.</> },
-    ],
-    tip: <>Advice is for signed-in members only, and planners can delete any comment on their trip.</>,
-  },
-  {
-    id: 'manage',
-    icon: '🔒',
-    title: 'Drafts, private and shared trips',
-    intro: 'You decide who sees each trip.',
-    steps: [
-      { title: 'Draft', body: <>Still working on it. Only you can see it. Open it from <b>My trips</b> to keep adding.</> },
-      { title: 'Private', body: <>Finished, but just for you.</> },
-      { title: 'Shared', body: <>Visible to everyone on Browse trips, so others can learn from it and save ideas into their own plans.</> },
-    ],
-  },
+];
+
+const GOOD: string[] = [
+  'Where you stayed, and whether you’d stay there again',
+  'One or two places to eat you’d send a friend to',
+  'What you’d skip, or do differently next time',
+  'Who it suits: kids, teens, a couple, grandparents',
+  'Rough costs or booking tips, if you remember them',
 ];
 
 export default function HowToPage() {
   return (
-    <div className="min-h-screen bg-[#F6F2EC] pt-16">
-      <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 py-12 sm:py-16">
-        <p className="text-sm font-medium uppercase tracking-wide text-[#6B7A83] mb-3">How to use</p>
-        <h1 className="text-3xl sm:text-5xl font-normal text-[#2F4A5C] leading-tight mb-4">Share your trips. Plan your next one.</h1>
-        <p className="text-lg text-[#4A5A63] mb-5">A quick guide to everything on tripshare.</p>
-        <TourButton className="mb-8" />
-        <p className="text-sm text-[#5B6B75] mb-3">Or jump to what you need:</p>
+    <div className="min-h-screen bg-[#F8F6F1] text-[#13212B] pt-16">
+      <div className="max-w-[880px] mx-auto px-5 sm:px-8 py-12 sm:py-16">
+        <p className={`${MONO} text-xs text-[#1F6F78] mb-3`}>How it works</p>
+        <h1 className="font-serif font-normal text-[40px] sm:text-[56px] leading-[1.04] tracking-[-0.02em] mb-5">
+          Help build the largest library of real trips
+        </h1>
+        <p className="font-serif text-[20px] sm:text-[22px] leading-relaxed text-[#3A4A54] mb-4">
+          tripshare’s goal is to be the largest database of real itineraries from actual trips: where people really stayed, ate and explored, day by day, and what they’d skip.
+        </p>
+        <p className="text-[17px] leading-relaxed text-[#3A4A54] mb-8">
+          No ads and no sponsored top-ten lists. Just trips people actually took. Every trip someone shares makes the library more useful for the next traveler planning the same place.
+        </p>
+        <Link href="/trips/import" className={`${MONO} inline-flex items-center min-h-[52px] px-6 bg-[#13212B] text-[#F8F6F1] text-xs hover:bg-[#24394A]`}>
+          Share a trip →
+        </Link>
 
-        {/* Contents */}
-        <nav aria-label="Contents" className="grid grid-cols-2 sm:grid-cols-3 gap-2 mb-12">
-          {SECTIONS.map((s) => (
-            <a
-              key={s.id}
-              href={`#${s.id}`}
-              className="flex items-center gap-2 px-3 py-2.5 bg-white border border-[#E4DED4] rounded-lg text-[#2F4A5C] hover:bg-[#FBF9F5] text-sm font-medium"
-            >
-              <span className="text-lg">{s.icon}</span> {s.title}
-            </a>
-          ))}
-        </nav>
-
-        <div className="space-y-10">
-          {SECTIONS.map((s) => (
-            <section key={s.id} id={s.id} className="scroll-mt-24 bg-white rounded-2xl border border-[#E4DED4] p-6 sm:p-8">
-              <h2 className="text-2xl font-normal text-[#2F4A5C] flex items-center gap-2 mb-1">
-                <span>{s.icon}</span> {s.title}
-              </h2>
-              <p className="text-[#5B6B75] mb-6">{s.intro}</p>
-              <ol className="space-y-4">
-                {s.steps.map((step, i) => (
-                  <li key={i} className="flex gap-4">
-                    <span className="shrink-0 w-8 h-8 rounded-full bg-[#E3ECEF] text-[#3F5B6A] font-semibold flex items-center justify-center">{i + 1}</span>
-                    <div>
-                      <p className="font-medium text-[#2F4A5C]">{step.title}</p>
-                      <p className="text-[#4A5A63] text-sm sm:text-base leading-relaxed">{step.body}</p>
-                    </div>
-                  </li>
-                ))}
-              </ol>
-              {s.tip && (
-                <p className="mt-6 text-sm text-[#3F5B6A] bg-[#F3F7F8] border border-[#C9D9DF] rounded-lg px-4 py-3">
-                  <span className="font-semibold">Tip: </span>
-                  {s.tip}
-                </p>
-              )}
-            </section>
-          ))}
-        </div>
-
-        <div className="mt-12 text-center">
-          <p className="text-xl font-medium text-[#2F4A5C] mb-4">Ready?</p>
-          <div className="flex flex-col sm:flex-row gap-3 justify-center">
-            <Link href="/trips/import" className="px-6 py-3 bg-[#13212B] text-white hover:bg-[#24394A] font-mono text-xs tracking-[0.1em] uppercase">Share a trip</Link>
-            <Link href="/trips" className="px-6 py-3 bg-white border border-[#D9D2C7] text-[#2F4A5C] rounded-lg hover:bg-[#FBF9F5] font-medium">Browse trips</Link>
+        <section className="mt-14">
+          <div className="flex flex-wrap items-baseline justify-between gap-3 pb-3 border-b border-[#13212B]">
+            <h2 className="font-serif font-normal text-[30px] sm:text-[36px]">Share a trip in about five minutes</h2>
+            <span className={`${MONO} text-[11px] text-[#5B6A73]`}>4 steps</span>
           </div>
+          <ol>
+            {STEPS.map((s, i) => (
+              <li key={s.title} className="flex flex-wrap gap-x-8 gap-y-2 py-6 border-b border-[#E2DDD5]">
+                <span className="font-mono text-[13px] text-[#1F6F78] w-10 shrink-0 pt-1.5">{String(i + 1).padStart(2, '0')}</span>
+                <div className="flex-[1_1_480px] min-w-0">
+                  <h3 className="font-serif font-normal text-[24px] leading-tight mb-1.5">{s.title}</h3>
+                  <p className="text-[16px] leading-relaxed text-[#3A4A54]">{s.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </section>
+
+        <section className="mt-14 flex flex-wrap gap-8">
+          <div className="flex-[1_1_360px] min-w-0">
+            <h2 className="font-serif font-normal text-[28px] mb-3">What makes a trip useful</h2>
+            <p className="text-[16px] text-[#3A4A54] mb-3">Short notes are fine. Three honest places beat a long list. The most useful trips mention:</p>
+            <ul className="border-t border-[#E2DDD5]">
+              {GOOD.map((g) => (
+                <li key={g} className="py-2.5 border-b border-[#E2DDD5] text-[16px]">{g}</li>
+              ))}
+            </ul>
+          </div>
+          <div className="flex-[1_1_300px] min-w-0 flex flex-col gap-6">
+            <div className="border border-[#E2DDD5] bg-white p-5">
+              <h2 className="font-serif font-normal text-[24px] mb-2">Your trip, your choice</h2>
+              <p className="text-[15px] leading-relaxed text-[#3A4A54]">
+                Your name shows on a trip only if you choose. You can keep a trip private, edit it, or delete it any time.
+              </p>
+            </div>
+            <div className="border-2 border-[#13212B] bg-white p-5">
+              <p className={`${MONO} text-[11px] text-[#1F6F78] mb-1.5`}>Founding contributors</p>
+              <p className="text-[15px] leading-relaxed text-[#3A4A54]">
+                The first 50 people to share a trip become founding contributors, and can show it on their trips.
+              </p>
+            </div>
+          </div>
+        </section>
+
+        <section className="mt-14 border-t border-[#13212B] pt-6">
+          <h2 className="font-serif font-normal text-[28px] mb-2">What comes next</h2>
+          <p className="text-[16px] leading-relaxed text-[#3A4A54]">
+            Some features only work once there are lots of trips, like asking members who’ve been somewhere for advice, or planning your next trip from other people’s.
+            They’re built and waiting. We’ll open them as the library grows.
+          </p>
+        </section>
+
+        <div className="mt-14 flex flex-wrap gap-3">
+          <Link href="/trips/import" className={`${MONO} inline-flex items-center min-h-[52px] px-6 bg-[#13212B] text-[#F8F6F1] text-xs hover:bg-[#24394A]`}>Share a trip</Link>
+          <Link href="/trips" className={`${MONO} inline-flex items-center min-h-[52px] px-6 border border-[#13212B] text-xs hover:bg-white`}>Read the trips so far</Link>
         </div>
       </div>
     </div>

@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
+import { FEATURES } from '@/lib/features';
 import { monthYear, daysFromDates } from '@/lib/dates';
 import { useRouter } from 'next/navigation';
 import { Plus, Trash2, Loader2, RefreshCw } from 'lucide-react';
@@ -119,11 +120,11 @@ function AccountContent() {
     try { uid = JSON.parse(localStorage.getItem('user') || '{}').id || ''; } catch {}
     if (!uid) return;
     const q = `userId=${encodeURIComponent(uid)}`;
-    fetch(`/api/sandbox?${q}`).then((r) => (r.ok ? r.json() : null)).then((d) => setSandbox(d ? { trips: d.trips || [], places: d.places || [], feedback: d.feedback || {} } : { trips: [], places: [], feedback: {} })).catch(() => setSandbox({ trips: [], places: [], feedback: {} }));
-    fetch(`/api/dashboard/feedback?${q}`).then((r) => (r.ok ? r.json() : null)).then((d) => setFb(d || { open: 0, items: [] })).catch(() => setFb({ open: 0, items: [] }));
+    if (FEATURES.plans) fetch(`/api/sandbox?${q}`).then((r) => (r.ok ? r.json() : null)).then((d) => setSandbox(d ? { trips: d.trips || [], places: d.places || [], feedback: d.feedback || {} } : { trips: [], places: [], feedback: {} })).catch(() => setSandbox({ trips: [], places: [], feedback: {} }));
+    if (FEATURES.advice) fetch(`/api/dashboard/feedback?${q}`).then((r) => (r.ok ? r.json() : null)).then((d) => setFb(d || { open: 0, items: [] })).catch(() => setFb({ open: 0, items: [] }));
     fetch('/api/account/credit', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => d && setCredit(d)).catch(() => {});
-    fetch('/api/advice/summary', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => setWanted(d?.wanted || [])).catch(() => {});
-    fetch('/api/feedback').then((r) => (r.ok ? r.json() : null)).then((d) => setAsks((d?.trips || []).filter((t: any) => !t.mine).slice(0, 3))).catch(() => setAsks([]));
+    if (FEATURES.advice) fetch('/api/advice/summary', { cache: 'no-store' }).then((r) => (r.ok ? r.json() : null)).then((d) => setWanted(d?.wanted || [])).catch(() => {});
+    if (FEATURES.advice) fetch('/api/feedback').then((r) => (r.ok ? r.json() : null)).then((d) => setAsks((d?.trips || []).filter((t: any) => !t.mine).slice(0, 3))).catch(() => setAsks([]));
     fetch('/api/trips?public=true&limit=8').then((r) => r.json()).then((d) => setFresh((d.trips || []).filter((t: any) => t.isPublic && !t.isDraft && t.user?.id !== uid && !t.title?.includes('TEMPLATE') && !t.title?.includes('DATABASE:')).slice(0, 3))).catch(() => setFresh([]));
   }, []);
 
@@ -411,10 +412,11 @@ function AccountContent() {
             </h1>
           </div>
           <div data-tour="account-actions" className="flex flex-wrap gap-2.5">
-            <Link href="/trips/import" className={`${BTN} bg-[#13212B] text-[#F8F6F1] hover:bg-[#24394A]`}><Plus className="w-4 h-4" strokeWidth={1.6} />SHARE A TRIP IN 5 MINUTES</Link>
-            <Link href="/sandbox" className={`${BTN} border border-[#13212B] hover:bg-[#13212B] hover:text-[#F8F6F1]`}>PLAN A NEW TRIP</Link>
+            <Link href="/trips/import" className={`${BTN} bg-[#13212B] text-[#F8F6F1] hover:bg-[#24394A]`}><Plus className="w-4 h-4" strokeWidth={1.6} />{trips.length ? 'SHARE ANOTHER TRIP' : 'SHARE A TRIP IN 5 MINUTES'}</Link>
+            {FEATURES.plans && <Link href="/sandbox" className={`${BTN} border border-[#13212B] hover:bg-[#13212B] hover:text-[#F8F6F1]`}>PLAN A NEW TRIP</Link>}
           </div>
         </div>
+        {FEATURES.plans && (
         <dl className="flex flex-wrap border-b border-[#E2DDD5]">
           {stats.map(([k, v]) => (
             <div key={k} className="flex-[1_1_140px] py-5 pr-5 flex flex-col gap-1.5">
@@ -423,6 +425,21 @@ function AccountContent() {
             </div>
           ))}
         </dl>
+        )}
+        {/* New members: one clear first step instead of a row of zeros */}
+        {trips.length === 0 && draftTrips.length === 0 && (
+          <div className="mt-8 border-2 border-[#13212B] bg-white p-5 sm:p-7 flex flex-wrap gap-6 items-center justify-between">
+            <div className="flex-[1_1_380px] min-w-0">
+              <p className="font-mono text-[11px] tracking-[0.14em] text-[#1F6F78] mb-2">YOUR FIRST STEP</p>
+              <h2 className="font-serif font-normal text-[28px] sm:text-[32px] leading-tight mb-2">Share one trip you’ve taken</h2>
+              <p className="text-[16px] text-[#3A4A54]">
+                Paste your notes, an itinerary email or a spreadsheet, and AI does the typing. You check it before anything is public.
+                The first 50 people to share a trip become founding contributors.
+              </p>
+            </div>
+            <Link href="/trips/import" className={`${BTN} bg-[#13212B] text-[#F8F6F1] hover:bg-[#24394A]`}>START WITH MY NOTES →</Link>
+          </div>
+        )}
       </section>
 
       {error && (
@@ -437,7 +454,7 @@ function AccountContent() {
       )}
 
       {/* Members planning places you've been: your tips are wanted */}
-      {wanted.length > 0 && (
+      {FEATURES.advice && wanted.length > 0 && (
         <section className="max-w-[1200px] mx-auto px-5 sm:px-8 pt-10">
           <div className="border border-[#1F6F78] bg-[#EEF5F4]">
             <div className="px-5 py-4 border-b border-[#C3DEDF] flex flex-wrap justify-between items-baseline gap-3">
@@ -482,7 +499,7 @@ function AccountContent() {
           )}
 
           {/* Planned trips */}
-          <section>
+          {FEATURES.plans && <section>
             <SectionHead title="Trips you’re planning" right={<Link href="/sandbox" className={`${LINK} py-2.5`}>OPEN MY PLANS →</Link>} />
             {sandbox === null ? (
               <div className="h-24 border-b border-[#E2DDD5] animate-pulse bg-[#F2EFE8]" />
@@ -516,7 +533,7 @@ function AccountContent() {
                 );
               })
             )}
-          </section>
+          </section>}
 
           {/* My trips */}
           <section>
@@ -643,7 +660,7 @@ function AccountContent() {
               </div>
             </section>
           )}
-          <section className="border border-[#E2DDD5] bg-white">
+          {FEATURES.advice && <section className="border border-[#E2DDD5] bg-white">
             <BoxHead>
               <span>NEW ADVICE ON YOUR PLANS</span>
               {fb && fb.open > 0 && <span className="text-[#1F6F78]">{fb.open} NEW</span>}
@@ -676,9 +693,9 @@ function AccountContent() {
                 ))
               )}
             </div>
-          </section>
+          </section>}
 
-          <section className="border border-[#E2DDD5] bg-white">
+          {FEATURES.advice && <section className="border border-[#E2DDD5] bg-white">
             <BoxHead><span>MEMBERS ASKING FOR ADVICE</span></BoxHead>
             <div className="px-5">
               {asks === null ? (
@@ -697,7 +714,7 @@ function AccountContent() {
               )}
             </div>
             <Link href="/feedback" className={`block px-5 py-3.5 border-t border-[#E2DDD5] ${LINK}`}>GIVE ADVICE →</Link>
-          </section>
+          </section>}
 
           <section className="border-t border-[#13212B] pt-4">
             <h2 className="font-mono font-normal text-[11px] tracking-[0.14em] text-[#5B6A73] mb-1">NEW ON TRIPSHARE</h2>

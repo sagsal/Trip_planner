@@ -10,6 +10,7 @@ import { slugify } from '@/lib/slug';
 import { cleanArrival, cleanTravel, parseJson, routeText, modeInfo, type FlightLeg } from '@/lib/travel';
 import { tripTypeIcon } from '@/lib/regions';
 import SaveToSandbox from '@/components/SaveToSandbox';
+import { FEATURES } from '@/lib/features';
 import GoogleReviews from '@/components/GoogleReviews';
 import ShareTrip from '@/components/ShareTrip';
 import PublishedShare from '@/components/PublishedShare';
@@ -1065,7 +1066,7 @@ function TripDetailContent() {
                 ))}
               </dl>
             </div>
-            {country[0] && <AskingHere country={country[0]} />}
+            {FEATURES.advice && country[0] && <AskingHere country={country[0]} />}
             {(travel.outbound.length > 0 || travel.return.length > 0) && (
               <div className="border border-[#E2DDD5] bg-white">
                 <h2 className="px-5 py-4 border-b border-[#E2DDD5] font-mono font-normal text-[11px] tracking-[0.14em] text-[#5B6A73]">FLIGHTS</h2>
@@ -1081,11 +1082,18 @@ function TripDetailContent() {
                 <p className="font-serif text-[19px] leading-relaxed text-[#2A3A44] whitespace-pre-line">{t.description}</p>
               </div>
             )}
-            {allPlaces.length > 0 && (
+            {FEATURES.plans && allPlaces.length > 0 && (
               <p className="font-mono text-xs leading-relaxed tracking-[0.03em] text-[#5B6A73] border-t border-[#E2DDD5] pt-4">
-                TAP ＋ ON ANY PLACE TO SAVE IT TO YOUR SANDBOX, OR SAVE A WHOLE DAY OR CITY AT ONCE.
+                TAP ＋ ON ANY PLACE TO SAVE IT TO MY PLANS, OR SAVE A WHOLE DAY OR CITY AT ONCE.
               </p>
             )}
+            {/* The ask at the end of every trip */}
+            <div className="border-2 border-[#13212B] bg-white p-5">
+              <p className="font-mono text-[11px] tracking-[0.14em] text-[#1F6F78] mb-1.5">BEEN SOMEWHERE?</p>
+              <p className="font-serif text-[24px] leading-tight mb-2">Share yours</p>
+              <p className="text-[15px] text-[#3A4A54] mb-4">Paste your notes and AI does the typing. Every trip makes the library more useful for the next traveler.</p>
+              <Link href="/trips/import" className="inline-flex items-center min-h-[48px] px-5 bg-[#13212B] text-[#F8F6F1] font-mono text-xs tracking-[0.1em] hover:bg-[#24394A]">SHARE A TRIP →</Link>
+            </div>
           </aside>
         </div>
       </div>

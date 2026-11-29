@@ -1,12 +1,12 @@
 'use client';
 
-import { useRouter, useSearchParams } from 'next/navigation';
-import { useEffect, useState, Suspense, FormEvent } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { useEffect, useState, Suspense } from 'react';
 import Link from 'next/link';
 import LoadingSpinner from '@/components/LoadingSpinner';
 import { CardTrip, parseList, tripDays } from '@/components/TripCard';
 import { slugify } from '@/lib/slug';
-import { startSiteTour } from '@/components/SiteTour';
+import { FEATURES } from '@/lib/features';
 import { monthYear } from '@/lib/dates';
 import { placeFields } from '@/lib/placeDetails';
 
@@ -17,10 +17,9 @@ const ACCENT = '#1F6F78';
 const HATCH = { background: 'repeating-linear-gradient(135deg, #EFEBE3 0 1px, #F6F3EC 1px 12px)' };
 
 const STEPS = [
-  { n: '01', title: 'Share your trip', text: 'Add your cities, hotels, restaurants and activities for each day. Or import your notes and let AI fill it in.' },
-  { n: '02', title: 'Find trips like yours', text: 'Ask in plain words, like “a week in Belize with teens”, and see real itineraries that fit.' },
-  { n: '03', title: 'Plan your next trip', text: 'Save the places you like into planned trips, and let AI arrange them day by day.' },
-  { n: '04', title: 'Ask for advice', text: 'Planning a trip? Ask members who’ve been there. They tell you if it’s too many days, which hotel to swap, or what not to miss, and you accept the best ideas with one tap.' },
+  { n: '01', title: 'Paste your notes', text: 'Phone notes, an itinerary email, a message you sent a friend, a spreadsheet. Whatever you have, in any order.' },
+  { n: '02', title: 'Check what AI typed up', text: 'AI sorts it into cities and days: where you stayed, ate and what you did. Fix anything, add a line or two of your own.' },
+  { n: '03', title: 'Publish it', text: 'Your trip joins the library for anyone planning the same place. Your name shows only if you choose, and you can delete it any time.' },
 ];
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -96,17 +95,6 @@ function AdviceBand({ asking }: { asking: { signedIn: boolean; list: AskCard[]; 
   );
 }
 
-/** "A week in Belize with teens": an example search built from a real shared trip */
-function exampleSearch(t: CardTrip): string {
-  const country = parseList(t.countries)[0] || '';
-  if (!country) return '';
-  const days = tripDays(t);
-  const span = days >= 13 ? 'Two weeks' : days >= 6 ? 'A week' : days >= 3 ? 'A long weekend' : days ? 'A couple of days' : 'A trip';
-  const who = (t.tripType || '').toLowerCase();
-  const withWho = who.includes('teen') ? ' with teens' : who.includes('kid') || who.includes('famil') ? ' with kids' : who.includes('couple') ? ' for two' : who.includes('multi') ? ' with the grandparents' : who.includes('solo') ? ' on my own' : '';
-  return `${span} in ${country}${withWho}`;
-}
-
 function tripMeta(t: CardTrip) {
   const country = parseList(t.countries)[0] || t.region || '';
   const days = tripDays(t);
@@ -180,10 +168,8 @@ function SamplePage({ t }: { t: CardTrip }) {
 }
 
 function HomeContent() {
-  const router = useRouter();
   const searchParams = useSearchParams();
   const [successMessage, setSuccessMessage] = useState('');
-  const [q, setQ] = useState('');
   const [trips, setTrips] = useState<CardTrip[] | null>(null);
   const [covers, setCovers] = useState<CardTrip[]>([]);
   const [shared, setShared] = useState<CardTrip[]>([]);
@@ -196,7 +182,7 @@ function HomeContent() {
   }, [searchParams]);
 
   useEffect(() => {
-    fetch('/api/trips?public=true&limit=24')
+    fetch('/api/trips?public=true&limit=60')
       .then((r) => r.json())
       .then((d) => {
         const shared = (d.trips || []).filter((t: any) => t.isPublic && !t.isDraft && !t.title?.includes('TEMPLATE') && !t.title?.includes('DATABASE:'));
@@ -211,6 +197,7 @@ function HomeContent() {
 
   // Advice: live requests for members; an invitation for everyone else
   useEffect(() => {
+    if (!FEATURES.advice) return;
     let signedIn = false;
     try { signedIn = !!localStorage.getItem('user'); } catch {}
     if (!signedIn) { setAsking({ signedIn: false, list: [], openCount: 0 }); return; }
@@ -233,16 +220,9 @@ function HomeContent() {
     return () => clearInterval(id);
   }, [covers.length]);
 
-  const onSubmit = (e: FormEvent) => {
-    e.preventDefault();
-    const t = q.trim();
-    router.push(t ? `/trips?ask=${encodeURIComponent(t)}` : '/trips');
-  };
 
   const cover = covers[slide] || null;
-  // Examples and shortcuts come from trips that exist, so a first search always finds something
-  const examples = Array.from(new Set(shared.map(exampleSearch).filter(Boolean)));
-  const placeholder = examples[0] ? `${examples[0]}…` : 'Where are you thinking of going?';
+  // Country shortcuts come from trips that exist
   const countryCounts = new Map<string, number>();
   for (const t of shared) for (const c of parseList(t.countries)) countryCounts.set(c, (countryCounts.get(c) || 0) + 1);
   const topCountries = Array.from(countryCounts.entries()).sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).slice(0, 6);
@@ -259,32 +239,28 @@ function HomeContent() {
       <section className="border-b border-[#E2DDD5]">
         <div className="max-w-[1200px] mx-auto px-5 sm:px-8 pt-10 sm:pt-[72px] pb-14 sm:pb-20 flex flex-wrap gap-10 sm:gap-14 items-stretch">
           <div className="flex-[1_1_480px] min-w-0 flex flex-col gap-6 sm:gap-7">
-            <p style={{ ...MONO, color: ACCENT }} className="text-xs tracking-[0.14em]">REAL TRIPS FROM REAL TRAVELERS</p>
+            <p style={{ ...MONO, color: ACCENT }} className="text-xs tracking-[0.14em]">A LIBRARY OF REAL TRIPS</p>
             <h1 style={SERIF} className="font-normal text-[44px] sm:text-[60px] lg:text-[76px] leading-[1.02] tracking-[-0.02em]">
-              Build your next trip with help from <em className="italic" style={{ color: ACCENT }}>fellow travelers</em>
+              Share the trips you’ve <em className="italic" style={{ color: ACCENT }}>taken</em>
             </h1>
-            <p style={SERIF} className="text-xl sm:text-[22px] leading-normal text-[#3A4A54] max-w-[560px]">
-              Share where you stayed, ate and explored, day by day. Then borrow the best of other people’s trips to plan your own.
+            <p style={SERIF} className="text-xl sm:text-[22px] leading-normal text-[#3A4A54] max-w-[580px]">
+              We’re building the largest collection of real itineraries from actual trips: where people stayed, ate and explored, day by day. Add yours in about five minutes.
             </p>
-            <form onSubmit={onSubmit} className="mt-1 flex flex-wrap border border-[#13212B] bg-white max-w-[600px]">
-              <label htmlFor="home-ask" className="sr-only">Where do you want to go?</label>
-              <input
-                id="home-ask"
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder={placeholder}
-                style={SERIF}
-                className="flex-[1_1_240px] min-w-0 border-0 outline-none px-5 py-4 text-xl bg-transparent text-[#13212B] placeholder:text-[#7A858B]"
-              />
-              <button type="submit" style={MONO}
-                className="w-full sm:w-auto min-h-[60px] px-6 bg-[#13212B] hover:bg-[#24394A] text-[#F8F6F1] text-[13px] tracking-[0.1em] inline-flex items-center justify-center gap-2.5 sm:border-l border-[#13212B]">
-                FIND TRIPS
+            <div className="mt-1 flex flex-wrap items-center gap-x-6 gap-y-3">
+              <Link href="/trips/import" style={MONO}
+                className="w-full sm:w-auto min-h-[60px] px-7 bg-[#13212B] hover:bg-[#24394A] text-[#F8F6F1] text-[13px] tracking-[0.1em] inline-flex items-center justify-center gap-2.5">
+                SHARE A TRIP
                 <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="M5 12h14M13 6l6 6-6 6" /></svg>
-              </button>
-            </form>
+              </Link>
+              <Link href="/trips" style={{ ...MONO, color: ACCENT }} className="text-xs tracking-[0.1em] py-3 underline underline-offset-[3px]">
+                OR READ THE TRIPS SO FAR
+              </Link>
+            </div>
+            <p style={MONO} className="text-xs text-[#5B6A73] tracking-[0.04em] leading-relaxed">
+              {shared.length ? `${shared.length} ${shared.length === 1 ? 'trip' : 'trips'} so far. ` : ''}The first 50 people to share a trip become founding contributors.
+            </p>
             {topCountries.length > 0 && (
-              <div className="-mt-2 flex flex-wrap items-center gap-x-1 gap-y-2">
-                <span style={MONO} className="text-[11px] tracking-[0.1em] text-[#5B6A73] mr-2">TRIPS SO FAR:</span>
+              <div className="flex flex-wrap items-center gap-x-1 gap-y-2">
                 {topCountries.map(([c, n]) => (
                   <Link key={c} href={`/destinations/${slugify(c)}`} style={MONO}
                     className="inline-flex items-center min-h-[36px] px-2.5 border border-[#E2DDD5] bg-white text-xs tracking-[0.06em] text-[#13212B] hover:border-[#13212B]">
@@ -293,10 +269,6 @@ function HomeContent() {
                 ))}
               </div>
             )}
-            <p style={MONO} className="text-xs text-[#5B6A73] tracking-[0.04em]">
-              New here?{' '}
-              <button type="button" onClick={startSiteTour} style={{ color: ACCENT }} className="underline underline-offset-[3px]">Take the 2-minute guided tour →</button>
-            </p>
           </div>
 
           {/* Photo plate */}
@@ -339,14 +311,18 @@ function HomeContent() {
         </div>
       </section>
 
-      {asking && <AdviceBand asking={asking} />}
+      {FEATURES.advice && asking && <AdviceBand asking={asking} />}
 
       {/* How it works: a contents page */}
       <section className="border-b border-[#E2DDD5]">
         <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-14 sm:py-[72px] flex flex-wrap gap-8 sm:gap-12">
           <div className="flex-[1_1_240px] min-w-0 flex flex-col gap-3.5">
-            <p style={MONO} className="text-xs tracking-[0.14em] text-[#5B6A73]">CONTENTS</p>
-            <h2 style={SERIF} className="font-normal text-[40px] sm:text-[44px] leading-[1.05] tracking-[-0.015em]">How it works</h2>
+            <p style={MONO} className="text-xs tracking-[0.14em] text-[#5B6A73]">HOW SHARING WORKS</p>
+            <h2 style={SERIF} className="font-normal text-[40px] sm:text-[44px] leading-[1.05] tracking-[-0.015em]">Five minutes, three steps</h2>
+            <p className="text-[15px] leading-relaxed text-[#3A4A54]">
+              The goal: the largest database of real itineraries from actual trips. Not ads or top-ten lists, but what people really did, and what they’d skip.
+            </p>
+            <Link href="/trips/import" style={{ ...MONO, color: ACCENT }} className="text-xs tracking-[0.1em] py-2">START WITH YOUR NOTES →</Link>
           </div>
           <ol className="flex-[3_1_560px] min-w-0 border-t border-[#13212B]">
             {STEPS.map((s) => (
@@ -375,7 +351,7 @@ function HomeContent() {
               <div className="flex flex-wrap gap-x-7 gap-y-4 py-6 border-b border-dashed border-[#CFC8BC] items-center justify-between">
                 <div className="flex flex-col gap-1.5">
                   <span style={SERIF} className="italic text-[26px]">Your trip could be here</span>
-                  <span className="text-[15px] text-[#5B6A73]">Share a trip you loved so others can build on it.</span>
+                  <span className="text-[15px] text-[#5B6A73]">Every trip makes the library more useful for the next traveler.</span>
                 </div>
                 <Link href="/trips/import" style={MONO} className="px-5 py-3.5 border border-[#13212B] text-xs tracking-[0.1em] hover:bg-[#13212B] hover:text-[#F8F6F1]">SHARE A TRIP IN 5 MINUTES</Link>
               </div>
@@ -390,11 +366,10 @@ function HomeContent() {
           <span>TRIPSHARE.ORG</span>
           <nav aria-label="Footer" className="flex flex-wrap gap-x-5 gap-y-1">
             <Link href="/about" className="py-1.5 hover:text-[#13212B]">About</Link>
-            <Link href="/how-to" className="py-1.5 hover:text-[#13212B]">How to use</Link>
+            <Link href="/how-to" className="py-1.5 hover:text-[#13212B]">How it works</Link>
             <Link href="/creators" className="py-1.5 hover:text-[#13212B]">For bloggers</Link>
             <Link href="/privacy" className="py-1.5 hover:text-[#13212B]">Privacy</Link>
             <Link href="/terms" className="py-1.5 hover:text-[#13212B]">Terms</Link>
-            <button type="button" onClick={startSiteTour} className="py-1.5 hover:text-[#13212B]">Take the tour</button>
           </nav>
         </div>
       </footer>

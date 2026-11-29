@@ -3,6 +3,7 @@ import { prisma } from '@/lib/prisma';
 import { sendEmail, emailConfigured } from '@/lib/email';
 import { openRequests, norm } from '@/lib/advice';
 import { cronAllowed } from '@/lib/cronKey';
+import { FEATURES } from '@/lib/features';
 
 export const dynamic = 'force-dynamic';
 
@@ -18,6 +19,8 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: 'Not found' }, { status: 404 });
   }
   const dryRun = new URL(request.url).searchParams.get('dry') === '1';
+  // Advice is switched off for now (src/lib/features.ts): no weekly digest
+  if (!FEATURES.advice) return NextResponse.json({ requests: 0, sent: 0, note: 'advice switched off' });
   if (!emailConfigured() && !dryRun) return NextResponse.json({ sent: 0, note: 'email not configured' });
 
   const since = new Date(Date.now() - 7 * 24 * 60 * 60 * 1000);

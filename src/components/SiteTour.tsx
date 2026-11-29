@@ -1,5 +1,8 @@
 'use client';
 
+import { FEATURES } from '@/lib/features';
+import type { ComponentProps } from 'react';
+
 /**
  * Guided tour of the site with a spoken voiceover.
  * Start it from anywhere with startSiteTour(). It walks across pages, highlights
@@ -137,7 +140,7 @@ const pickVoice = (): SpeechSynthesisVoice | null => {
   return voices[0] || null;
 };
 
-export default function SiteTour() {
+function SiteTourInner() {
   const router = useRouter();
   const pathname = usePathname();
   const [step, setStep] = useState<number | null>(null);
@@ -373,4 +376,10 @@ export default function SiteTour() {
       </div>
     </>
   );
+}
+
+/** Switched off for now: see src/lib/features.ts */
+export default function SiteTour(props: ComponentProps<typeof SiteTourInner>) {
+  if (!FEATURES.tour) return null;
+  return <SiteTourInner {...props} />;
 }

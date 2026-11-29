@@ -2,6 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { prisma } from '@/lib/prisma';
 import { sendEmail, emailConfigured } from '@/lib/email';
 import { cronAllowed } from '@/lib/cronKey';
+import { FEATURES } from '@/lib/features';
 
 export const dynamic = 'force-dynamic';
 
@@ -24,7 +25,8 @@ export async function POST(request: NextRequest) {
 
   // 1. Back from a planned trip
   const now = Date.now();
-  const back = await prisma.sandboxTrip.findMany({
+  // (My plans is switched off for now, so no "Back from your trip?" emails: see src/lib/features.ts)
+  const back = !FEATURES.plans ? [] : await prisma.sandboxTrip.findMany({
     where: { backAskedAt: null, endDate: { gte: ymd(new Date(now - 9 * DAY)), lte: ymd(new Date(now - 2 * DAY)) }, user: { blockedAt: null, emailOptOut: false } },
     select: { id: true, title: true, user: { select: { id: true, email: true, name: true } }, _count: { select: { places: true } } },
     take: 200,

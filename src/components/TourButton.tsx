@@ -1,9 +1,12 @@
 'use client';
 
+import { FEATURES } from '@/lib/features';
+import type { ComponentProps } from 'react';
+
 import { PlayCircle } from 'lucide-react';
 import { startSiteTour } from '@/components/SiteTour';
 
-export default function TourButton({ className = '' }: { className?: string }) {
+function TourButtonInner({ className = '' }: { className?: string }) {
   return (
     <button
       type="button"
@@ -14,4 +17,10 @@ export default function TourButton({ className = '' }: { className?: string }) {
       <span className="hidden sm:inline ml-2 text-xs font-normal text-white/75">with voiceover · 2 min</span>
     </button>
   );
+}
+
+/** Switched off for now: see src/lib/features.ts */
+export default function TourButton(props: ComponentProps<typeof TourButtonInner>) {
+  if (!FEATURES.tour) return null;
+  return <TourButtonInner {...props} />;
 }

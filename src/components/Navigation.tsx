@@ -6,53 +6,55 @@ import { usePathname } from 'next/navigation';
 import { useState, useEffect, useRef, type ComponentType } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import {
-  Plane, Menu, X, User, Bookmark, LogOut, LogIn, UserPlus, Home, Compass, PlusCircle, Sparkles, Info, ChevronDown, Package, HelpCircle, PlayCircle, MessageCircle, BarChart3, MapPin,
+  Plane, Plus, Menu, X, User, Bookmark, LogOut, LogIn, UserPlus, Home, Compass, PlusCircle, Sparkles, Info, ChevronDown, Package, HelpCircle, PlayCircle, MessageCircle, BarChart3, MapPin,
 } from 'lucide-react';
 import { SANDBOX_EVENT } from '@/lib/sandbox';
+import { FEATURES } from '@/lib/features';
 
 type Item = { href: string; label: string; hint?: string; icon: ComponentType<{ className?: string }> };
 
-// Everything on the site, in one menu
-const HELP: Item = { href: '/how-to', label: 'Help', hint: 'How the site works, plus a 2-minute guided tour', icon: HelpCircle };
+// Everything on the site, in one menu. Items of switched-off features (src/lib/features.ts) are left out.
+const HELP: Item = { href: '/how-to', label: 'How it works', hint: 'Sharing a trip, step by step, and what we’re building', icon: HelpCircle };
+const on = (items: (Item | false)[]) => items.filter(Boolean) as Item[];
 
 const SIGNED_IN: { title: string; items: Item[] }[] = [
   {
     title: 'Yours',
-    items: [
+    items: on([
       { href: '/trips/import', label: 'Share a trip', hint: 'Paste your notes or upload a file; AI does the typing', icon: Sparkles },
-      { href: '/sandbox', label: 'My plans', hint: 'Trips you’re planning and places you’ve saved', icon: Bookmark },
-      { href: '/account', label: 'My page', hint: 'Your shared trips, drafts and advice', icon: User },
-    ],
+      { href: '/account', label: 'My trips', hint: 'Your shared trips and drafts', icon: User },
+      FEATURES.plans && { href: '/sandbox', label: 'My plans', hint: 'Trips you’re planning and places you’ve saved', icon: Bookmark },
+    ]),
   },
   {
     title: 'Explore',
-    items: [
+    items: on([
       { href: '/trips', label: 'Find a trip', hint: 'Real trips from fellow travelers', icon: Compass },
-      { href: '/destinations', label: 'Destinations', hint: 'Every trip, stay and restaurant by country', icon: MapPin },
-      { href: '/feedback', label: 'Advice', hint: 'Ask members who’ve been there, or share your tips', icon: MessageCircle },
+      FEATURES.destinationsInMenu && { href: '/destinations', label: 'Destinations', hint: 'Every trip, stay and restaurant by country', icon: MapPin },
+      FEATURES.advice && { href: '/feedback', label: 'Advice', hint: 'Ask members who’ve been there, or share your tips', icon: MessageCircle },
       HELP,
       { href: '/about', label: 'About', icon: Info },
-    ],
+    ]),
   },
 ];
 
 const SIGNED_OUT: { title: string; items: Item[] }[] = [
   {
     title: 'Explore',
-    items: [
-      { href: '/trips', label: 'Find a trip', hint: 'Real trips from fellow travelers', icon: Compass },
-      { href: '/destinations', label: 'Destinations', hint: 'Every trip, stay and restaurant by country', icon: MapPin },
+    items: on([
       { href: '/trips/import', label: 'Share a trip', hint: 'Paste your notes and AI does the typing (free account)', icon: Sparkles },
-      { href: '/feedback', label: 'Advice', hint: 'Ask members who’ve been there', icon: MessageCircle },
+      { href: '/trips', label: 'Find a trip', hint: 'Real trips from fellow travelers', icon: Compass },
+      FEATURES.destinationsInMenu && { href: '/destinations', label: 'Destinations', hint: 'Every trip, stay and restaurant by country', icon: MapPin },
+      FEATURES.advice && { href: '/feedback', label: 'Advice', hint: 'Ask members who’ve been there', icon: MessageCircle },
       HELP,
       { href: '/about', label: 'About', icon: Info },
-    ],
+    ]),
   },
   {
     title: 'Your account',
     items: [
       { href: '/login', label: 'Sign in', icon: LogIn },
-      { href: '/register', label: 'Create an account', hint: 'Free: share and plan your trips', icon: UserPlus },
+      { href: '/register', label: 'Create an account', hint: 'Free: share the trips you’ve taken', icon: UserPlus },
     ],
   },
 ];
@@ -69,7 +71,7 @@ export default function Navigation() {
 
   // Sandbox counter: load once signed in, and update whenever something is saved or removed
   useEffect(() => {
-    if (!user) { setSandboxCount(null); return; }
+    if (!FEATURES.plans || !user) { setSandboxCount(null); return; }
     const id = (user as any).id;
     if (!id) return;
     let cancelled = false;
@@ -136,7 +138,7 @@ export default function Navigation() {
 
   // Advice: new replies to my plans, and requests about places I've been
   useEffect(() => {
-    if (!isAuthenticated) { setAdvice(null); return; }
+    if (!FEATURES.advice || !isAuthenticated) { setAdvice(null); return; }
     let cancelled = false;
     fetch('/api/advice/summary', { cache: 'no-store' })
       .then((r) => (r.ok ? r.json() : null))
@@ -207,17 +209,14 @@ export default function Navigation() {
                 <Link href="/login" className="hidden sm:block text-[15px] text-[#13212B] hover:text-[#1F6F78] transition-colors">
                   Sign In
                 </Link>
-                <Link
-                  href="/register"
-                  className="hidden sm:flex items-center border border-[#13212B] text-[#13212B] px-4 py-2 font-mono text-xs tracking-[0.1em] uppercase hover:bg-[#13212B] hover:text-[#F8F6F1] transition-colors"
-                >
-                  <User className="w-4 h-4 mr-1" />
-                  Register
+                <Link href="/register" className="hidden md:block text-[15px] text-[#13212B] hover:text-[#1F6F78] transition-colors">
+                  Create account
                 </Link>
               </>
             )}
 
             {/* Advice, always in sight: a number for new advice on my plans, a dot when someone's planning a place I've been */}
+            {FEATURES.advice && (
             <Link
               href={advice?.newAdvice ? '/account' : '/feedback'}
               aria-label={`Advice${advice?.newAdvice ? `, ${advice.newAdvice} new on your plans` : advice?.wantedCount ? `, ${advice.wantedCount} asking about places you’ve been` : ''}`}
@@ -235,9 +234,10 @@ export default function Navigation() {
                 <span aria-hidden className="absolute -top-1 -right-1 w-3 h-3 rounded-full bg-[#1F6F78] border-2 border-[#F8F6F1]" />
               )}
             </Link>
+            )}
 
             {/* My plans (saved places), with a counter */}
-            {isAuthenticated && (
+            {FEATURES.plans && isAuthenticated && (
               <Link
                 href="/sandbox"
                 id="sandbox-nav-icon"
@@ -252,6 +252,17 @@ export default function Navigation() {
                     {sandboxCount > 99 ? '99+' : sandboxCount}
                   </span>
                 )}
+              </Link>
+            )}
+
+            {/* The one thing we ask of everyone for now: share a trip */}
+            {!pathname?.startsWith('/trips/import') && !pathname?.startsWith('/trips/new') && (
+              <Link
+                href="/trips/import"
+                className="flex items-center justify-center gap-2 h-11 px-3 sm:px-4 border border-[#13212B] text-[#13212B] hover:bg-[#13212B] hover:text-[#F8F6F1] font-mono text-xs tracking-[0.1em] uppercase"
+              >
+                <Plus className="w-4 h-4" />
+                <span>Share<span className="hidden sm:inline"> a trip</span></span>
               </Link>
             )}
 

@@ -1,5 +1,6 @@
 'use client';
 
+import { FEATURES } from '@/lib/features';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -191,7 +192,8 @@ export default function TripFinder({ onTyping, children, initialAsk }: { onTypin
     if (initialAsk && !askedInitial.current) {
       askedInitial.current = true;
       setInput(initialAsk);
-      start(initialAsk);
+      if (FEATURES.aiFinder) start(initialAsk);
+      else onTyping?.(initialAsk); // AI asking is switched off for now: just search
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [initialAsk]);
@@ -231,7 +233,7 @@ export default function TripFinder({ onTyping, children, initialAsk }: { onTypin
     <div data-tour="finder" className="bg-white border border-[#E2DDD5] p-5 sm:p-6 mb-6 sm:mb-8 overflow-hidden">
       <div className="flex items-center justify-between gap-3 mb-3">
         <h2 className="font-mono text-xs tracking-[0.14em] uppercase text-[#5B6A73] flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-[#1F6F78]" /> Search or ask
+          <Sparkles className="w-4 h-4 text-[#1F6F78]" /> {FEATURES.aiFinder ? 'Search or ask' : 'Search'}
         </h2>
         {conversation && (
           <button type="button" onClick={reset} className="text-sm text-[#5B6B75] hover:text-[#2F4A5C] inline-flex items-center">
@@ -298,6 +300,7 @@ export default function TripFinder({ onTyping, children, initialAsk }: { onTypin
         <form
           onSubmit={(e) => {
             e.preventDefault();
+            if (!FEATURES.aiFinder) { onTyping?.(input); return; } // plain search for now
             conversation ? answer(input) : start(input);
           }}
           className="flex gap-2"
@@ -308,15 +311,15 @@ export default function TripFinder({ onTyping, children, initialAsk }: { onTypin
               setInput(e.target.value);
               if (!conversation) onTyping?.(e.target.value); // filter the trips below as you type
             }}
-            placeholder={conversation ? 'Or type your own answer…' : 'Search a country or city, or ask: “a week in Belize with teens”'}
+            placeholder={conversation ? 'Or type your own answer…' : FEATURES.aiFinder ? 'Search a country or city, or ask: “a week in Belize with teens”' : 'Search a country, city or trip'}
             className="flex-1 min-w-0 px-4 py-3 min-h-[48px] border border-[#13212B] font-serif text-[18px] text-[#13212B] focus:outline-none focus:ring-2 focus:ring-[#1F6F78]"
           />
-          <button type="submit" disabled={!input.trim()} className="px-4 min-h-[48px] bg-[#13212B] text-white hover:bg-[#24394A] disabled:opacity-50" aria-label="Search or ask">
+          <button type="submit" disabled={!input.trim()} className="px-4 min-h-[48px] bg-[#13212B] text-white hover:bg-[#24394A] disabled:opacity-50" aria-label="Search">
             <Send className="w-5 h-5" />
           </button>
         </form>
       )}
-      {!conversation && (
+      {!conversation && FEATURES.aiFinder && (
         <p className="mt-2 text-xs text-[#6B7A83]">
           Typing filters the trips below. Press <b>Enter</b> to ask the AI<span className="hidden sm:inline"> — it can ask a few questions, explain its picks, or build a planned trip</span>.
         </p>
@@ -331,9 +334,9 @@ export default function TripFinder({ onTyping, children, initialAsk }: { onTypin
           {results.length === 0 && (
             <div className="border border-[#E2DDD5] bg-[#F8F6F1] p-4 mb-3">
               <p className="text-[15px] text-[#13212B] mb-1">No one has shared a trip like that yet.</p>
-              <p className="text-sm text-[#5B6A73] mb-3">The site is new, so some places have no trips so far. You can still get help:</p>
+              <p className="text-sm text-[#5B6A73] mb-3">The library is new, so some places have no trips yet.</p>
               <div className="flex flex-wrap gap-2">
-                <Link href="/feedback" className="inline-flex items-center min-h-[44px] px-4 bg-[#13212B] text-[#F8F6F1] font-mono text-xs tracking-[0.08em]">ASK MEMBERS WHO’VE BEEN</Link>
+                {FEATURES.advice && <Link href="/feedback" className="inline-flex items-center min-h-[44px] px-4 bg-[#13212B] text-[#F8F6F1] font-mono text-xs tracking-[0.08em]">ASK MEMBERS WHO’VE BEEN</Link>}
                 <Link href="/destinations" className="inline-flex items-center min-h-[44px] px-4 border border-[#13212B] font-mono text-xs tracking-[0.08em]">SEE WHERE WE HAVE TRIPS</Link>
                 <Link href="/trips/import" className="inline-flex items-center min-h-[44px] px-4 border border-[#E2DDD5] font-mono text-xs tracking-[0.08em]">BEEN SOMEWHERE? SHARE IT</Link>
               </div>

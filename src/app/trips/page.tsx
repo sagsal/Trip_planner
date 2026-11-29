@@ -6,6 +6,7 @@ import { tripTypeIcon, REGIONS, TRIP_TYPES, regionOf } from '@/lib/regions';
 import { useSearchParams } from 'next/navigation';
 import TripCard, { FeaturedTripCard } from '@/components/TripCard';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import { FEATURES } from '@/lib/features';
 import TripFinder from '@/components/TripFinder';
 
 interface Trip {
@@ -145,7 +146,7 @@ function TripsContent() {
       <div className="max-w-6xl mx-auto px-4 sm:px-6 py-6 sm:py-10">
         <p className="font-mono text-xs tracking-[0.14em] text-[#1F6F78] mb-2">REAL TRIPS FROM REAL TRAVELERS</p>
         <h1 className="font-serif text-[34px] sm:text-[44px] leading-[1.05] font-normal tracking-[-0.01em] mb-2">Find a trip to build on</h1>
-        <p className="font-serif text-[18px] text-[#3A4A54] mb-6">Where people stayed, ate and explored, day by day. Search, filter, or ask a question.</p>
+        <p className="font-serif text-[18px] text-[#3A4A54] mb-6">Where people stayed, ate and explored, day by day, from the trips shared so far.</p>
 
         {/* One box: typing filters the trips below; Enter asks the AI assistant */}
         <TripFinder onTyping={setSearchTerm} initialAsk={askParam}>
@@ -191,12 +192,12 @@ function TripsContent() {
               {searchTerm ? <>No trips for “{searchTerm}” yet</> : anyFilter ? 'No trips match these filters yet' : 'No trips yet'}
             </h3>
             <p className="text-[#3A4A54] mb-5 max-w-[560px]">
-              The site is new, so some places have no trips so far. Ask members who’ve been there, browse the countries we do have, or be the first to share a trip there.
+              The library is new, so some places have no trips yet. Browse the countries we do have, or be the first to share a trip there.
             </p>
             <div className="flex flex-wrap gap-2">
-              <Link href="/feedback" className="inline-flex items-center min-h-[48px] px-5 bg-[#13212B] text-[#F8F6F1] font-mono text-xs tracking-[0.1em] hover:bg-[#24394A]">ASK MEMBERS WHO’VE BEEN</Link>
+              <Link href="/trips/import" className="inline-flex items-center min-h-[48px] px-5 bg-[#13212B] text-[#F8F6F1] font-mono text-xs tracking-[0.1em] hover:bg-[#24394A]">SHARE A TRIP</Link>
               <Link href="/destinations" className="inline-flex items-center min-h-[48px] px-5 border border-[#13212B] font-mono text-xs tracking-[0.1em] hover:bg-[#F8F6F1]">SEE WHERE WE HAVE TRIPS</Link>
-              <Link href="/trips/import" className="inline-flex items-center min-h-[48px] px-5 border border-[#E2DDD5] font-mono text-xs tracking-[0.1em] hover:bg-[#F8F6F1]">SHARE A TRIP</Link>
+              {FEATURES.advice && <Link href="/feedback" className="inline-flex items-center min-h-[48px] px-5 border border-[#E2DDD5] font-mono text-xs tracking-[0.1em] hover:bg-[#F8F6F1]">ASK MEMBERS WHO’VE BEEN</Link>}
               {anyFilter && (
                 <button type="button" onClick={() => { setFilterCountry(''); setFilterRegion(''); setFilterType(''); }}
                   className="inline-flex items-center min-h-[48px] px-3 text-sm text-[#1F6F78] underline">Clear filters</button>

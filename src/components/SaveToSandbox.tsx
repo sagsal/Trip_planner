@@ -1,5 +1,8 @@
 'use client';
 
+import { FEATURES } from '@/lib/features';
+import type { ComponentProps } from 'react';
+
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import Link from 'next/link';
@@ -64,7 +67,7 @@ function flyToSandbox(from: DOMRect, imageUrl?: string | null) {
   }, 720);
 }
 
-export default function SaveToSandbox({
+function SaveToSandboxInner({
   places,
   label,
   variant = 'icon',
@@ -263,4 +266,10 @@ export default function SaveToSandbox({
         )}
     </>
   );
+}
+
+/** Switched off for now: see src/lib/features.ts */
+export default function SaveToSandbox(props: ComponentProps<typeof SaveToSandboxInner>) {
+  if (!FEATURES.plans) return null;
+  return <SaveToSandboxInner {...props} />;
 }

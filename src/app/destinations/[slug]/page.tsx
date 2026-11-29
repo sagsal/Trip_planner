@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { FEATURES } from '@/lib/features';
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { destination } from '@/lib/destinations';
@@ -58,7 +59,11 @@ export default async function DestinationPage({ params }: { params: Promise<{ sl
             <h1 className="font-normal text-[44px] sm:text-[64px] lg:text-[80px] leading-[1.0] tracking-[-0.02em]">{d.country}</h1>
             <p className="font-serif text-xl text-[#3A4A54] max-w-2xl">Real trips from members: where they stayed, ate and explored, and what they’d skip.</p>
           </div>
-          <Link href="/sandbox" className="inline-flex items-center min-h-[48px] px-5 bg-[#13212B] text-[#F8F6F1] font-mono text-xs tracking-[0.1em] hover:bg-[#24394A]">PLAN A {d.country.toUpperCase()} TRIP</Link>
+          {FEATURES.plans ? (
+            <Link href="/sandbox" className="inline-flex items-center min-h-[48px] px-5 bg-[#13212B] text-[#F8F6F1] font-mono text-xs tracking-[0.1em] hover:bg-[#24394A]">PLAN A {d.country.toUpperCase()} TRIP</Link>
+          ) : (
+            <Link href="/trips/import" className="inline-flex items-center min-h-[48px] px-5 bg-[#13212B] text-[#F8F6F1] font-mono text-xs tracking-[0.1em] hover:bg-[#24394A]">BEEN TO {d.country.toUpperCase()}? SHARE YOUR TRIP</Link>
+          )}
         </div>
 
         {cover && (

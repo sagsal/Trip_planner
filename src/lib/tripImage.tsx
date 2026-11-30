@@ -180,7 +180,12 @@ export async function instagramImageResponse(id: string, quoteIn: string | null)
       title: true, isPublic: true, isDraft: true, updatedAt: true, coverImageUrl: true, countries: true, tripType: true, startDate: true, endDate: true, description: true,
       user: { select: { blockedAt: true } },
       cities_data: {
-        select: { name: true, numberOfDays: true, hotels: { select: { review: true } }, restaurants: { select: { review: true } }, activities: { select: { review: true } } },
+        select: {
+          name: true, numberOfDays: true,
+          hotels: { select: { name: true, review: true, imageUrl: true } },
+          restaurants: { select: { name: true, review: true, imageUrl: true } },
+          activities: { select: { name: true, review: true, imageUrl: true } },
+        },
         orderBy: { createdAt: 'asc' },
       },
     },
@@ -188,12 +193,20 @@ export async function instagramImageResponse(id: string, quoteIn: string | null)
   if (!t || !t.isPublic || t.isDraft || t.user?.blockedAt) return new Response('Not found', { status: 404 });
 
   let quote = (quoteIn || '').replace(/\s+/g, ' ').trim().slice(0, 160);
+  // A quote from a place's review shows that place's photo and name; a quote from the trip comments shows the cover.
+  let place: { name: string; city: string; imageUrl: string | null } | null = null;
   if (quote) {
-    const texts = [t.description || '', ...t.cities_data.flatMap((c) => [...c.hotels, ...c.restaurants, ...c.activities].map((p) => p.review || ''))];
-    if (!texts.some((x) => norm(x).includes(norm(quote)))) return new Response('That quote is not in this trip', { status: 400 });
+    const inDesc = norm(t.description || '').includes(norm(quote));
+    if (!inDesc) {
+      for (const c of t.cities_data) {
+        const p = [...c.hotels, ...c.restaurants, ...c.activities].find((x) => norm(x.review || '').includes(norm(quote)));
+        if (p) { place = { name: p.name, city: c.name, imageUrl: p.imageUrl }; break; }
+      }
+      if (!place) return new Response('That quote is not in this trip', { status: 400 });
+    }
   }
   const key = crypto.createHash('sha1').update(quote).digest('hex').slice(0, 10);
-  const file = path.join(CACHE_DIR, `${id}-ig2-${key}-${t.updatedAt.getTime()}.png`);
+  const file = path.join(CACHE_DIR, `${id}-ig3-${key}-${t.updatedAt.getTime()}.png`);
   try {
     const buf = await fs.promises.readFile(file);
     return new Response(new Uint8Array(buf), { headers: HEADERS });
@@ -205,7 +218,12 @@ export async function instagramImageResponse(id: string, quoteIn: string | null)
   const kicker = [country, days ? `${days} days` : '', t.tripType || ''].filter(Boolean).join(' · ').toUpperCase();
   const route = cities.length < 2 ? '' : cities.map((c) => c.name).slice(0, 4).join(' → ').toUpperCase();
   const title = t.title.length > 70 ? `${t.title.slice(0, 68)}…` : t.title;
-  const img = await photo(t.coverImageUrl, 1080);
+  const img = (place?.imageUrl ? await photo(place.imageUrl, 1080) : null) || (await photo(t.coverImageUrl, 1080));
+  const placeName = place ? place.name.replace(/\s*\(.*\)\s*$/, '').trim() : '';
+  const fit = (x: string, n: number) => (x.length <= n ? x : `${x.slice(0, n).replace(/[\s,·-]+\S*$/, '')}…`);
+  const withCity = place && place.city && !placeName.toLowerCase().includes(place.city.toLowerCase()) ? `${placeName}, ${place.city}` : placeName;
+  const placeLine = !place ? '' : withCity.length <= 52 ? withCity : fit(placeName.split(/\s+[-–·|]\s+/)[0], 52);
+  const shown = quote && /^[a-z]/.test(quote) ? `…${quote}` : quote;
   const { serif, mono } = loadFonts();
   const fonts = [
     { name: 'Serif', data: serif, weight: 400 as const, style: 'normal' as const },
@@ -232,8 +250,8 @@ export async function instagramImageResponse(id: string, quoteIn: string | null)
           <div style={{ display: 'flex', fontFamily: 'Mono', fontSize: 24, letterSpacing: 3, color: TEAL }}>{kicker}</div>
           {quote ? (
             <div style={{ display: 'flex', flexDirection: 'column', marginTop: 20 }}>
-              <div style={{ display: 'flex', fontFamily: 'Serif', fontSize: qSize, lineHeight: 1.18 }}>{`“${quote}”`}</div>
-              <div style={{ display: 'flex', fontFamily: 'Mono', fontSize: 24, letterSpacing: 2, color: QUIET, marginTop: 22 }}>{`— FROM “${title.toUpperCase()}”`}</div>
+              <div style={{ display: 'flex', fontFamily: 'Serif', fontSize: qSize, lineHeight: 1.18 }}>{`“${shown}”`}</div>
+              <div style={{ display: 'flex', fontFamily: 'Mono', fontSize: 24, letterSpacing: 2, color: QUIET, marginTop: 22 }}>{place ? `— ON ${placeLine.toUpperCase()}` : `— FROM “${title.toUpperCase()}”`}</div>
             </div>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', marginTop: 18 }}>

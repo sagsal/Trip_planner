@@ -200,7 +200,7 @@ const SITE = 'https://tripshare.org';
     ['ig-badquote', `${SITE}/og/ig/cmwa1ao180001l0nqmrrkj8jg.png?q=${encodeURIComponent('words not in the trip')}`],
     ['ask-been', `${SITE}/og/ask/been-somewhere.png`],
     // Images for the Buffer drafts (name, trip id, quote, url)
-    ...JSON.parse(require('fs').readFileSync(require('path').join(__dirname, 'ig-posts.json'), 'utf8')).map((p) => [`post-${p[0]}`, p[3].replace('https://tripshare.org', SITE)]),
+    ...JSON.parse(require('fs').readFileSync(require('path').join(process.env.GITHUB_WORKSPACE || '.', '.github/screens/ig-posts.json'), 'utf8')).map((p) => [`post-${p[0]}`, p[3].replace('https://tripshare.org', SITE)]),
   ]) {
     try {
       const r = await fetch(url);

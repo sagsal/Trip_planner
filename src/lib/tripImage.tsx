@@ -172,7 +172,7 @@ const norm = (s: string) => s.replace(/[“”"]/g, '"').replace(/[‘’]/g, "'
  * /og/ig/<id>.png?q=<quote> — the trip for an Instagram post. The quote must be words that appear in the trip
  * itself (its comments or a place's notes), so nobody can put other words on our images.
  */
-export async function instagramImageResponse(id: string, quoteIn: string | null): Promise<Response> {
+export async function instagramImageResponse(id: string, quoteIn: string | null, useCover = false): Promise<Response> {
   if (!/^[A-Za-z0-9_-]{5,64}$/.test(id || '')) return new Response('Not found', { status: 404 });
   const t = await prisma.trip.findUnique({
     where: { id },
@@ -206,7 +206,7 @@ export async function instagramImageResponse(id: string, quoteIn: string | null)
     }
   }
   const key = crypto.createHash('sha1').update(quote).digest('hex').slice(0, 10);
-  const file = path.join(CACHE_DIR, `${id}-ig3-${key}-${t.updatedAt.getTime()}.png`);
+  const file = path.join(CACHE_DIR, `${id}-ig3-${key}${useCover ? '-c' : ''}-${t.updatedAt.getTime()}.png`);
   try {
     const buf = await fs.promises.readFile(file);
     return new Response(new Uint8Array(buf), { headers: HEADERS });
@@ -218,7 +218,7 @@ export async function instagramImageResponse(id: string, quoteIn: string | null)
   const kicker = [country, days ? `${days} days` : '', t.tripType || ''].filter(Boolean).join(' · ').toUpperCase();
   const route = cities.length < 2 ? '' : cities.map((c) => c.name).slice(0, 4).join(' → ').toUpperCase();
   const title = t.title.length > 70 ? `${t.title.slice(0, 68)}…` : t.title;
-  const img = (place?.imageUrl ? await photo(place.imageUrl, 1080) : null) || (await photo(t.coverImageUrl, 1080));
+  const img = (place?.imageUrl && !useCover ? await photo(place.imageUrl, 1080) : null) || (await photo(t.coverImageUrl, 1080));
   const placeName = place ? place.name.replace(/\s*\(.*\)\s*$/, '').trim() : '';
   const fit = (x: string, n: number) => (x.length <= n ? x : `${x.slice(0, n).replace(/[\s,·-]+\S*$/, '')}…`);
   const withCity = place && place.city && !placeName.toLowerCase().includes(place.city.toLowerCase()) ? `${placeName}, ${place.city}` : placeName;

@@ -1,0 +1,27 @@
+name: Check post images
+# Run by hand: fetches the Instagram post images from outside, the way Buffer/Instagram do, and prints status, type, size and time
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch images
+        run: |
+          set +e
+          for UA in "facebookexternalhit/1.1" "Mozilla/5.0 (compatible; BufferBot)" "curl/8"; do
+            echo "##### UA: $UA"
+            for u in \
+              "https://tripshare.org/og/ig/cmwjihgbl000ll0tpfavu7l9h.png?q=You%20feel%20as%20though%20time%20has%20stood%20still%20and%20the%20midnight%20sun%20makes%20it%20even%20crazier%21" \
+              "https://tripshare.org/og/ig/cmwiogpnw000ul0u2u8iv4ssn.png?q=I%20would%20have%20paid%20a%20million%20for%20these%20views!" \
+              "https://tripshare.org/og/ask/founding.png"; do
+              echo "=== ${u:0:70}"
+              curl -s -o /tmp/b -D /tmp/h -m 60 -A "$UA" -w 'GET %{http_code} %{content_type} %{size_download}B %{time_total}s\n' "$u"
+              grep -iE "^content-length|^cache-control|^server" /tmp/h | tr -d '\r'
+              curl -s -I -m 60 -A "$UA" -o /dev/null -w 'HEAD %{http_code} %{content_type}\n' "$u"
+            done
+          done
+          echo "##### second GET (cached?)"
+          curl -s -o /dev/null -m 60 -w '%{http_code} %{time_total}s\n' "https://tripshare.org/og/ig/cmwjihgbl000ll0tpfavu7l9h.png?q=You%20feel%20as%20though%20time%20has%20stood%20still%20and%20the%20midnight%20sun%20makes%20it%20even%20crazier%21"
+          echo "##### ipv6"
+          curl -6 -s -o /dev/null -m 30 -w 'ipv6 %{http_code}\n' "https://tripshare.org/og/ask/founding.png" || echo "ipv6 failed"

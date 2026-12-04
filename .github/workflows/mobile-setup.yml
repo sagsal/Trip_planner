@@ -1,0 +1,33 @@
+name: Mobile app setup
+# Run by hand once: creates the Expo (React Native) app in mobile/ with the libraries it needs,
+# and pushes it to the mobile-setup branch for review.
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Create the app
+        run: |
+          set -e
+          npx --yes create-expo-app@latest mobile --template blank-typescript --no-install
+          cd mobile
+          npm install
+          npx expo install expo-router expo-location expo-task-manager expo-notifications expo-media-library expo-secure-store expo-sqlite expo-linking expo-constants expo-status-bar react-native-safe-area-context react-native-screens expo-image expo-web-browser
+          npx expo install --check || true
+          cat package.json
+          rm -rf node_modules
+      - name: Push to the mobile-setup branch
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git checkout -b mobile-setup
+          git add mobile
+          git commit -m "Create the tripshare mobile app (Expo)"
+          git push -f origin mobile-setup

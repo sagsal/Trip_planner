@@ -1,0 +1,49 @@
+name: Test the mobile app's server calls
+# Run by hand: signs in like the app (temporary test account, removed on the next deploy), matches sample
+# Costa Rica stops to places, builds a trip and saves it as a private draft. Prints a summary only.
+on:
+  workflow_dispatch:
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run
+        run: |
+          cat > t.mjs <<'EOF'
+          const SITE = 'https://tripshare.org';
+          const email = `screenshot-bot-app-${Date.now()}@example.invalid`, password = 'App-' + Math.random().toString(36).slice(2) + '9!';
+          const j = async (r) => { const d = await r.json().catch(() => ({})); return [r.status, d]; };
+          let [st, reg] = await j(await fetch(`${SITE}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'App Test', email, password, acceptTerms: true }) }));
+          console.log('register', st);
+          let [ls, login] = await j(await fetch(`${SITE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tripshare-app': '1' }, body: JSON.stringify({ email, password }) }));
+          console.log('login', ls, 'token', login.token ? 'yes' : 'NO');
+          const H = { 'Content-Type': 'application/json', 'x-tripshare-app': '1', Authorization: `Bearer ${login.token}` };
+          const [s0] = await j(await fetch(`${SITE}/api/app/stops`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"stops":[]}' }));
+          console.log('stops without sign-in →', s0, '(should be 401)');
+          const stops = [
+            { lat: 10.4706, lng: -84.6440, start: '2026-12-20T21:40:00', end: '2026-12-21T08:10:00' },
+            { lat: 10.4434, lng: -84.6713, start: '2026-12-21T09:30:00', end: '2026-12-21T10:40:00' },
+            { lat: 10.4678, lng: -84.6427, start: '2026-12-21T12:50:00', end: '2026-12-21T13:45:00' },
+            { lat: 9.4007, lng: -84.1530, start: '2026-12-23T21:15:00', end: '2026-12-24T08:00:00' },
+            { lat: 9.3870, lng: -84.1430, start: '2026-12-24T09:00:00', end: '2026-12-24T12:00:00' },
+          ];
+          let [ss, m] = await j(await fetch(`${SITE}/api/app/stops`, { method: 'POST', headers: H, body: JSON.stringify({ stops }) }));
+          console.log('stops', ss, m.error || '');
+          for (const s of m.stops || []) console.log(`  ${s.start} ${s.city}: ${s.options.slice(0, 3).map((o) => `${o.name} [${o.kind}]`).join(' / ')}`);
+          const items = (m.stops || []).filter((s) => s.options.length).map((s, i) => ({ lat: s.options[0].lat, lng: s.options[0].lng, start: s.start, end: s.end, kind: s.options[0].kind, review: i === 0 ? 'Test comment' : '', rating: i === 0 ? 5 : 0, city: s.city, country: s.country, place: s.options[0] }));
+          let [bs, b] = await j(await fetch(`${SITE}/api/app/build`, { method: 'POST', headers: H, body: JSON.stringify({ items }) }));
+          console.log('build', bs, b.error || '', b.trip?.title, b.trip?.startDate, b.trip?.endDate);
+          for (const c of b.trip?.cities || []) console.log(`  ${c.name}, ${c.country}: ${c.numberOfDays} days, stays ${c.hotels.map((h) => h.name).join(', ')} | ${c.days.map((d) => `day ${d.dayNumber}: ${[...d.restaurants, ...d.activities].map((p) => p.name).join(', ')}`).join(' | ')}`);
+          const cities = b.trip?.cities || [];
+          let [ts, t] = await j(await fetch(`${SITE}/api/trips`, { method: 'POST', headers: H, body: JSON.stringify({
+            title: 'App test (draft)', description: '', startDate: b.trip?.startDate, endDate: b.trip?.endDate,
+            countries: [...new Set(cities.map((c) => c.country))], cities: cities.map((c) => c.name),
+            citiesData: cities.map((c) => ({ name: c.name, country: c.country, numberOfDays: c.numberOfDays, hotels: c.hotels, days: c.days })),
+            userId: login.user?.id, userName: login.user?.name, userEmail: login.user?.email, isDraft: true, coverImageUrl: null,
+          }) }));
+          console.log('save draft', ts, t.error || (t.trip?.id ? 'trip saved' : ''));
+          EOF
+          node t.mjs

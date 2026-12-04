@@ -19,6 +19,7 @@ interface Stats {
     weekly: { start: string; count: number }[]; topCountries: Row[]; topCities: Row[]; types: Row[];
   };
   channels?: { source: string; visits: number; members: number; trips: number }[];
+  welcomeBox?: { shown: number; share: number; close: number };
   growth?: { byOthersWeekly: { start: string; count: number }[]; byOthersTotal: number; byOthersThisWeek: number; newMemberShare: { shared: number; of: number }; adviceAnswered: { answered: number; of: number }; returning: { returning: number; of: number } };
   planning: { sandboxTrips: number; newSandboxTrips: number; savedPlaces: number; newSavedPlaces: number };
   feedback: { openTrips: number; comments: number; newComments: number; accepted: number };
@@ -471,6 +472,12 @@ export default function AdminDashboard() {
               </tbody>
             </table>
           ) : <p className="text-sm text-[#5B6A73]">No visits counted yet. Counting started with this update.</p>}
+          {s.welcomeBox && (
+            <p className="text-sm mt-3">
+              <span className="font-mono text-[11px] tracking-[0.1em] text-[#5B6A73] uppercase mr-2">Welcome box</span>
+              shown to {s.welcomeBox.shown} new visitors · <strong>{s.welcomeBox.share}</strong> tapped Share a trip · {s.welcomeBox.close} closed it
+            </p>
+          )}
           <p className="text-xs text-[#5B6A73] mt-3">Visits are one per browser session. Share links from the site add the channel name automatically; for your own posts, add <span className="font-mono">?utm_source=facebook-groups</span> (or any name) to the link.</p>
         </section>
 

@@ -6,6 +6,7 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import SiteTour from "@/components/SiteTour";
 import AnnouncementBanner from "@/components/AnnouncementBanner";
 import VisitTracker from "@/components/VisitTracker";
+import WelcomeBox from "@/components/WelcomeBox";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -74,6 +75,7 @@ export default function RootLayout({
         <SiteTour />
         <AnnouncementBanner />
         <VisitTracker />
+        <WelcomeBox />
       </body>
     </html>
   );

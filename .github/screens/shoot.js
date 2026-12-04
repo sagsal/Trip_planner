@@ -7,6 +7,8 @@ const SITE = 'https://tripshare.org';
   fs.mkdirSync('out', { recursive: true });
   const browser = await chromium.launch();
   const ctx = await browser.newContext({ ...devices['iPhone 13'] });
+  // Keep the welcome box out of the regular screenshots (it gets its own shots below)
+  await ctx.addInitScript(() => { try { localStorage.setItem('ts_welcome_seen', '1'); } catch {} });
   const page = await ctx.newPage();
   page.on('response', (r) => {
     const u = r.url();
@@ -178,7 +180,19 @@ const SITE = 'https://tripshare.org';
   }
 
   // Desktop shots (1280 wide, top of page only) for the bloggers' page and outreach email
+  // The welcome box for a first-time visitor, on a phone and on a computer
+  for (const [name, opts] of [['welcome-phone', { ...devices['iPhone 13'] }], ['welcome-desk', { viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 }]]) {
+    const c = await browser.newContext(opts);
+    const p = await c.newPage();
+    await p.goto(SITE + '/', { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+    await p.waitForTimeout(7000);
+    console.log(`${name}: box ${await p.locator('aside[aria-label="Welcome to tripshare"]').count() ? 'shown' : 'NOT shown'}`);
+    await p.screenshot({ path: `out/${name}.jpg`, type: 'jpeg', quality: 80 });
+    await c.close();
+  }
+
   const desk = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
+  await desk.addInitScript(() => { try { localStorage.setItem('ts_welcome_seen', '1'); } catch {} });
   const dp = await desk.newPage();
   for (const [name, path] of [['desk-home', '/'], ...(multi ? [['desk-trip', `/trips/${multi.id}`]] : []), ['desk-destination', '/destinations/belize'], ['desk-destinations', '/destinations'], ['desk-creators', '/creators'], ['desk-email', '/outreach/email']]) {
     await dp.goto(SITE + path, { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});

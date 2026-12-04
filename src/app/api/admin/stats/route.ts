@@ -90,7 +90,11 @@ export async function GET(request: NextRequest) {
   const visitRows = await prisma.channelVisit.findMany({ where: { day: { gte: since.toISOString().slice(0, 10) } } }).catch(() => []);
   const chan = new Map<string, { visits: number; members: number; trips: number }>();
   const bump = (k: string, f: 'visits' | 'members' | 'trips', n = 1) => { const r = chan.get(k) || { visits: 0, members: 0, trips: 0 }; r[f] += n; chan.set(k, r); };
-  for (const v of visitRows) bump(v.source, 'visits', v.count);
+  const welcomeBox = { shown: 0, share: 0, close: 0 };
+  for (const v of visitRows) {
+    if (v.source.startsWith('box:welcome-')) { const k = v.source.slice(12) as keyof typeof welcomeBox; if (k in welcomeBox) welcomeBox[k] += v.count; continue; }
+    bump(v.source, 'visits', v.count);
+  }
   for (const u of users) if (u.createdAt >= since) bump(u.signupSource || 'direct', 'members');
   for (const t of published) if (t.createdAt >= since) bump(t.source || 'direct', 'trips');
   const channels = Array.from(chan.entries()).map(([source, r]) => ({ source, ...r })).sort((a, b) => b.trips - a.trips || b.members - a.members || b.visits - a.visits);
@@ -113,6 +117,7 @@ export async function GET(request: NextRequest) {
   return NextResponse.json(
     {
       days,
+      welcomeBox,
       generatedAt: new Date().toISOString(),
       members: {
         total: users.length,

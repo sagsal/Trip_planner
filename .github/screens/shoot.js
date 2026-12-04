@@ -90,6 +90,26 @@ const SITE = 'https://tripshare.org';
       console.log(`${name}: screen ${W[0]}px, page ${W[1]}px`);
       await page.screenshot({ path: `out/${name}.jpg`, type: 'jpeg', quality: 60, fullPage: true });
     }
+    // Build a trip from photos: sample photos tagged with Costa Rica places (one HEIC, one without a location)
+    try {
+      const dir = require('path').join(process.env.GITHUB_WORKSPACE || '.', '.github/screens/photos');
+      const files = fs.readdirSync(dir).sort().map((f) => require('path').join(dir, f));
+      await page.goto(SITE + '/trips/import', { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
+      await page.waitForTimeout(1500);
+      await page.locator('input[type=file][multiple]').setInputFiles(files);
+      await page.getByText('CHECK WHAT WE FOUND').waitFor({ timeout: 120000 }).catch(() => {});
+      const box = page.locator('text=CHECK WHAT WE FOUND').locator('xpath=..');
+      console.log('PHOTO TRIP:', ((await box.innerText().catch(() => '')) || (await page.locator('.text-red-800').innerText().catch(() => 'no result'))).replace(/\s*\n\s*/g, ' | '));
+      await page.screenshot({ path: `out/photo-trip.jpg`, type: 'jpeg', quality: 70, fullPage: true });
+      await page.getByRole('button', { name: /Check it and add/ }).click({ timeout: 5000 }).catch(() => {});
+      await page.waitForTimeout(4000);
+      const names = await page.locator('input').evaluateAll((els) => els.map((e) => e.value).filter((v) => v && v.length > 2 && v.length < 80));
+      console.log('PHOTO TRIP FORM values:', names.slice(0, 30).join(' | '));
+      await page.screenshot({ path: `out/photo-trip-form.jpg`, type: 'jpeg', quality: 60, fullPage: true });
+    } catch (e) {
+      console.log('photo trip test failed:', e.message.split('\n')[0]);
+    }
+
     // Inside the planned trip: Plan and Ideas tabs
     await page.goto(SITE + '/sandbox', { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
     await page.waitForTimeout(1500);

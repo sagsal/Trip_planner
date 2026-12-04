@@ -43,7 +43,9 @@ export function makeSessionToken(userId: string): string {
 /** The signed-in user's id, or null */
 export function sessionUserId(request: NextRequest): string | null {
   try {
-    const raw = request.cookies.get(SESSION_COOKIE)?.value || '';
+    // The website sends the cookie; the mobile app sends the same signed token as "Authorization: Bearer …"
+    const bearer = (request.headers.get('authorization') || '').match(/^Bearer\s+(\S+)$/i)?.[1] || '';
+    const raw = request.cookies.get(SESSION_COOKIE)?.value || bearer;
     const [payload, sig] = raw.split('.');
     if (!payload || !sig) return null;
     const expected = sign(payload);

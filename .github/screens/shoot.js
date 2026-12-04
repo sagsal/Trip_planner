@@ -96,6 +96,8 @@ const SITE = 'https://tripshare.org';
       const files = fs.readdirSync(dir).sort().map((f) => require('path').join(dir, f));
       await page.goto(SITE + '/trips/import', { waitUntil: 'networkidle', timeout: 60000 }).catch(() => {});
       await page.waitForTimeout(1500);
+      await page.locator('input[type=date]').nth(0).fill('2026-12-20').catch(() => {});
+      await page.locator('input[type=date]').nth(1).fill('2026-12-24').catch(() => {});
       await page.locator('input[type=file][multiple]').setInputFiles(files);
       await page.getByText('CHECK WHAT WE FOUND').waitFor({ timeout: 120000 }).catch(() => {});
       const box = page.locator('text=CHECK WHAT WE FOUND').locator('xpath=..');

@@ -20,6 +20,8 @@ export default function ImportTripPage() {
   const photoRef = useRef<HTMLInputElement>(null);
   const [photoProgress, setPhotoProgress] = useState('');
   const [photoHelp, setPhotoHelp] = useState(false);
+  const [photoFrom, setPhotoFrom] = useState('');
+  const [photoTo, setPhotoTo] = useState('');
   const [pasted, setPasted] = useState('');
 
   useEffect(() => {
@@ -156,11 +158,21 @@ export default function ImportTripPage() {
         }
       };
       await Promise.all(Array.from({ length: 6 }, worker));
+      // Only photos taken during the trip dates (if given), so other photos picked by mistake are ignored
+      const from = photoFrom && photoTo && photoFrom > photoTo ? photoTo : photoFrom;
+      const to = photoFrom && photoTo && photoFrom > photoTo ? photoFrom : photoTo;
+      let outside = 0;
+      if (from || to) {
+        const inRange = points.filter((p) => p.time && (!from || p.time.slice(0, 10) >= from) && (!to || p.time.slice(0, 10) <= to));
+        outside = points.length - inRange.length;
+        points.splice(0, points.length, ...inRange);
+        if (!points.length && outside) throw new Error(`None of these photos were taken between your trip dates. Check the dates and try again.`);
+      }
       if (!points.length) {
         setPhotoHelp(true);
         throw new Error(files.length === 1 ? 'This photo has no location saved in it.' : `None of these ${files.length} photos have a location saved in them.`);
       }
-      setPhotoProgress(`Found where ${points.length} of ${files.length} photos were taken. Looking up the places…`);
+      setPhotoProgress(`Found ${points.length} trip photos with a location. Looking up the places…`);
       const res = await fetch('/api/import/photos', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -168,9 +180,10 @@ export default function ImportTripPage() {
       });
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.trip) throw new Error(d.error || 'We couldn’t build a trip from these photos.');
-      const missing = files.length - points.length;
+      const missing = files.length - points.length - outside;
       const t: ImportedTrip = d.trip;
       if (missing > 0) t.warnings.unshift(`${missing} of your ${files.length} photos had no location saved, so they were skipped.`);
+      if (outside > 0) t.warnings.unshift(`${outside} ${outside === 1 ? 'photo was' : 'photos were'} taken outside your trip dates, so ${outside === 1 ? 'it was' : 'they were'} ignored.`);
       setTrip(t);
       setReadBy('photos');
     } catch (e) {
@@ -251,22 +264,33 @@ export default function ImportTripPage() {
         )}
 
         {/* Build it from photos */}
-        <label className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border border-[#13212B] bg-white p-4 sm:p-5 mb-6 cursor-pointer">
-          <span className="min-w-0 flex-[1_1_260px]">
-            <span className="flex items-center gap-2 font-serif text-[22px]"><Camera className="w-5 h-5 text-[#1F6F78]" /> Or build it from your photos</span>
-            <span className="block text-sm text-[#5B6A73] mt-1">Pick the photos from your trip. We read when and where each one was taken and find the hotels, restaurants and sights. Your photos stay on your device: only the time and place are used.</span>
-            <span className="block text-sm text-[#13212B] mt-2"><b>On an iPhone:</b> in the photo picker, tap <b>Options</b> and turn on <b>Location</b> before tapping Done.</span>
-          </span>
-          <span className={`${BTN} border border-[#13212B] hover:bg-[#13212B] hover:text-[#F8F6F1]`}><Camera className="w-4 h-4" /> Choose photos</span>
-          <input
-            ref={photoRef}
-            type="file"
-            accept="image/*,.heic,.heif"
-            multiple
-            className="sr-only"
-            onChange={(e) => handlePhotos(e.target.files)}
-          />
-        </label>
+        <div className="border border-[#13212B] bg-white p-4 sm:p-5 mb-6">
+          <p className="flex items-center gap-2 font-serif text-[22px]"><Camera className="w-5 h-5 text-[#1F6F78]" /> Or build it from your photos</p>
+          <p className="text-sm text-[#5B6A73] mt-1">Pick the photos from your trip. We read when and where each one was taken and find the hotels, restaurants and sights. Your photos stay on your device: only the time and place are used.</p>
+          <div className="mt-4 flex flex-wrap items-end gap-3">
+            <label className="flex flex-col gap-1">
+              <span className="font-mono text-[11px] tracking-[0.1em] text-[#5B6A73]">TRIP STARTED</span>
+              <input type="date" value={photoFrom} onChange={(e) => setPhotoFrom(e.target.value)} className="min-h-[44px] px-3 border border-[#E2DDD5] bg-white text-base focus:outline-none focus:border-[#13212B]" />
+            </label>
+            <label className="flex flex-col gap-1">
+              <span className="font-mono text-[11px] tracking-[0.1em] text-[#5B6A73]">TRIP ENDED</span>
+              <input type="date" value={photoTo} min={photoFrom || undefined} onChange={(e) => setPhotoTo(e.target.value)} className="min-h-[44px] px-3 border border-[#E2DDD5] bg-white text-base focus:outline-none focus:border-[#13212B]" />
+            </label>
+            <label className={`${BTN} border border-[#13212B] cursor-pointer hover:bg-[#13212B] hover:text-[#F8F6F1] ${reading ? 'pointer-events-none opacity-50' : ''}`}>
+              <Camera className="w-4 h-4" /> Choose photos
+              <input
+                ref={photoRef}
+                type="file"
+                accept="image/*,.heic,.heif"
+                multiple
+                className="sr-only"
+                onChange={(e) => handlePhotos(e.target.files)}
+              />
+            </label>
+          </div>
+          <p className="text-sm text-[#5B6A73] mt-3">Photos taken outside these dates are ignored, so it’s fine to select more than you need.</p>
+          <p className="text-sm text-[#13212B] mt-2"><b>On an iPhone:</b> in the photo picker, tap <b>Options</b> and turn on <b>Location</b> before tapping Done. To select many photos quickly, touch the first one and drag your finger across the rest.</p>
+        </div>
 
         {reading && <p className="font-mono text-xs tracking-[0.1em] text-[#1F6F78] mb-4">{photoProgress ? photoProgress.toUpperCase() : 'READING YOUR TRIP… THIS CAN TAKE UP TO A MINUTE'}</p>}
         {fileName && !reading && !error && trip && (

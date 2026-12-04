@@ -133,7 +133,13 @@ async function matchStop(s: Stop, lookups: { n: number }): Promise<{ place: Cand
     if (wide === null) { lookups.n++; wide = await nearby(s.lat, s.lng, 3000, ['tourist_attraction', 'park', 'national_park']); }
     options = (wide || []).filter(useful);
   }
-  const place = options[0] || null;
+  let place = options[0] || null;
+  const mins = (t: string | null) => (t ? Number(t.slice(11, 13)) * 60 + Number(t.slice(14, 16)) : -1);
+  const meal = [s.start, s.end].some((t) => { const m = mins(t); return (m >= 690 && m <= 870) || (m >= 1080 && m <= 1290); });
+  if (meal && place && kindOf(place) !== 'restaurant') {
+    const food = options.find((c) => kindOf(c) === 'restaurant');
+    if (food && metres(s, food) <= metres(s, place) + 30) place = food;
+  }
   return { place, areaCity: place?.city || area?.city || '', areaCountry: place?.country || area?.country || '' };
 }
 
@@ -171,28 +177,44 @@ export async function buildTripFromPhotos(points: Point[], maxStops = 60): Promi
     }
   });
 
-  // Cities in the order you visited them (a city you return to later appears again)
+  // Places you stayed, in order: consecutive stops within ~30 km of each other belong together
+  // (Google names the same area differently, e.g. a town and its district), named after where you slept
+  type Group = { visits: Visit[]; lat: number; lng: number };
+  const groups: Group[] = [];
+  for (const v of visits) {
+    const g = groups[groups.length - 1];
+    if (g && metres(g, v.stop) < 30000) {
+      g.visits.push(v);
+      g.lat = g.visits.reduce((t, x) => t + x.stop.lat, 0) / g.visits.length;
+      g.lng = g.visits.reduce((t, x) => t + x.stop.lng, 0) / g.visits.length;
+    } else groups.push({ visits: [v], lat: v.stop.lat, lng: v.stop.lng });
+  }
   const cities: (ImportedCity & { firstDay: string; lastDay: string; seen: Set<string> })[] = [];
   let unnamed = 0;
-  for (const v of visits) {
-    const name = v.city || 'Unknown place';
-    let c = cities[cities.length - 1];
-    if (!c || c.name !== name) {
-      c = { name, country: v.country, numberOfDays: 1, hotels: [], days: [], firstDay: dayOf(v.stop.start), lastDay: dayOf(v.stop.end), seen: new Set() };
-      cities.push(c);
+  for (const g of groups) {
+    const stay = g.visits.find((v) => v.place && kindOf(v.place) === 'hotel' && v.city);
+    const counts = new Map<string, number>();
+    g.visits.forEach((v) => v.city && counts.set(v.city, (counts.get(v.city) || 0) + v.stop.photos));
+    const name = stay?.city || [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] || 'Unknown place';
+    const country = stay?.country || g.visits.find((v) => v.country)?.country || '';
+    const days = g.visits.flatMap((v) => [dayOf(v.stop.start), dayOf(v.stop.end)]).filter(Boolean).sort();
+    const c = { name, country, numberOfDays: 1, hotels: [] as ImportedPlace[], days: [] as ImportedCity['days'], firstDay: days[0] || '', lastDay: days[days.length - 1] || '', seen: new Set<string>() };
+    // The same name twice in a row (you moved, but within the same town): one city
+    const prev = cities[cities.length - 1];
+    const target = prev && prev.name === c.name ? prev : c;
+    if (target === prev) { if (c.lastDay > prev.lastDay) prev.lastDay = c.lastDay; } else cities.push(c);
+    for (const v of g.visits) {
+      if (!v.place) { unnamed++; continue; }
+      if (target.seen.has(v.place.id)) continue;
+      target.seen.add(v.place.id);
+      const item: ImportedPlace = { name: v.place.name, location: v.place.address, rating: 0, review: '', imageUrl: v.place.photo, webUrl: v.place.maps };
+      const kind = kindOf(v.place);
+      if (kind === 'hotel') { target.hotels.push(item); continue; }
+      const dayNumber = target.firstDay && dayOf(v.stop.start) ? daysBetween(target.firstDay, dayOf(v.stop.start)) + 1 : 1;
+      let d = target.days.find((x) => x.dayNumber === dayNumber);
+      if (!d) { d = { dayNumber, restaurants: [], activities: [] }; target.days.push(d); }
+      (kind === 'restaurant' ? d.restaurants : d.activities).push(item);
     }
-    if (dayOf(v.stop.start) && (!c.firstDay || dayOf(v.stop.start) < c.firstDay)) c.firstDay = dayOf(v.stop.start);
-    if (dayOf(v.stop.end) && dayOf(v.stop.end) > c.lastDay) c.lastDay = dayOf(v.stop.end);
-    if (!v.place) { unnamed++; continue; }
-    if (c.seen.has(v.place.id)) continue;
-    c.seen.add(v.place.id);
-    const item: ImportedPlace = { name: v.place.name, location: v.place.address, rating: 0, review: '', imageUrl: v.place.photo, webUrl: v.place.maps };
-    const kind = kindOf(v.place);
-    if (kind === 'hotel') { c.hotels.push(item); continue; }
-    const dayNumber = c.firstDay && dayOf(v.stop.start) ? daysBetween(c.firstDay, dayOf(v.stop.start)) + 1 : 1;
-    let d = c.days.find((x) => x.dayNumber === dayNumber);
-    if (!d) { d = { dayNumber, restaurants: [], activities: [] }; c.days.push(d); }
-    (kind === 'restaurant' ? d.restaurants : d.activities).push(item);
   }
   for (const c of cities) {
     c.numberOfDays = c.firstDay && c.lastDay ? Math.max(1, daysBetween(c.firstDay, c.lastDay) + 1) : Math.max(1, c.days.length);

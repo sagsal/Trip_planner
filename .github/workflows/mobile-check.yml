@@ -1,0 +1,35 @@
+name: Mobile app check
+# Installs the app's packages, type-checks it and bundles it for iPhone (catches mistakes without a phone).
+on:
+  workflow_dispatch:
+    inputs:
+      dump:
+        description: "Print library type definitions (paths, comma-separated, under mobile/node_modules)"
+        required: false
+        default: ""
+  push:
+    branches: [main]
+    paths: ['mobile/**']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-audit --no-fund
+      - name: Print type definitions
+        if: ${{ inputs.dump != '' }}
+        run: |
+          IFS=',' read -ra P <<< "${{ inputs.dump }}"
+          for p in "${P[@]}"; do for f in node_modules/$p; do echo "======== $f"; cat "$f" | grep -v "^\s*$" | head -400; done; done
+      - name: Type check
+        run: npx tsc --noEmit
+      - name: Expo doctor
+        run: npx expo-doctor || true
+      - name: Bundle for iPhone
+        run: npx expo export --platform ios --output-dir /tmp/export

@@ -1,33 +1,63 @@
 {
   "expo": {
-    "name": "mobile",
-    "slug": "mobile",
+    "name": "tripshare",
+    "slug": "tripshare",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
+    "scheme": "tripshare",
     "userInterfaceStyle": "light",
+    "splash": {
+      "image": "./assets/splash-icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#F8F6F1"
+    },
     "ios": {
-      "supportsTablet": true
+      "supportsTablet": false,
+      "bundleIdentifier": "org.tripshare.app",
+      "buildNumber": "1",
+      "infoPlist": {
+        "ITSAppUsesNonExemptEncryption": false
+      }
     },
     "android": {
+      "package": "org.tripshare.app",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
+        "backgroundColor": "#F8F6F1",
         "foregroundImage": "./assets/android-icon-foreground.png",
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
-      },
-      "predictiveBackGestureEnabled": false
-    },
-    "web": {
-      "favicon": "./assets/favicon.png"
+      }
     },
     "plugins": [
       "expo-router",
       "expo-secure-store",
       "expo-sqlite",
-      "expo-status-bar",
       "expo-image",
-      "expo-web-browser"
-    ]
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "isIosBackgroundLocationEnabled": true,
+          "locationWhenInUsePermission": "tripshare uses your location to notice the places you stop at during a trip, so you can add them to your itinerary.",
+          "locationAlwaysAndWhenInUsePermission": "While a trip is recording, tripshare notices the hotels, restaurants and sights you stop at, even when the app is closed. Nothing is shared until you review it and publish.",
+          "locationAlwaysPermission": "While a trip is recording, tripshare notices the places you stop at, even when the app is closed. Nothing is shared until you publish."
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "tripshare reads when and where your trip photos were taken to build your itinerary. Your photos are not uploaded.",
+          "savePhotosPermission": false
+        }
+      ],
+      [
+        "expo-notifications",
+        {}
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": false
+    }
   }
 }

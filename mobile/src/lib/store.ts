@@ -1,0 +1,106 @@
+import Storage from 'expo-sqlite/kv-store';
+
+/** A place the website suggested for a stop */
+export interface PlaceOption {
+  id: string;
+  name: string;
+  kind: Kind;
+  address: string;
+  city: string;
+  country: string;
+  photo: string | null;
+  maps: string;
+  lat: number;
+  lng: number;
+}
+export type Kind = 'hotel' | 'restaurant' | 'activity';
+
+/** Somewhere you stayed for a while during the trip */
+export interface Stop {
+  id: string;
+  lat: number;
+  lng: number;
+  /** Local times, "YYYY-MM-DDTHH:MM:SS" */
+  start: string;
+  end: string;
+  source: 'live' | 'photos';
+  /** Filled in once the website has matched the stop to places */
+  options?: PlaceOption[];
+  city?: string;
+  country?: string;
+  /** Which option the member picked (default the first) */
+  choice?: number;
+  /** Removed from the trip by the member */
+  removed?: boolean;
+  /** Added from a notification while still there */
+  added?: boolean;
+  kind?: Kind;
+  review?: string;
+  rating?: number;
+}
+
+/** Where you are right now, while recording (not yet a stop) */
+export interface Anchor { id: string; lat: number; lng: number; arrived: string; lastSeen: string }
+
+export interface TripState {
+  active: boolean;
+  startedAt: string | null;
+  notify: boolean;
+  anchor: Anchor | null;
+  stops: Stop[];
+  /** Your home: stops near it are never recorded */
+  home: { lat: number; lng: number } | null;
+  title?: string;
+}
+
+const KEY = 'tripshare-trip';
+const EMPTY: TripState = { active: false, startedAt: null, notify: true, anchor: null, stops: [], home: null };
+
+export function loadTrip(): TripState {
+  try {
+    const raw = Storage.getItemSync(KEY);
+    return raw ? { ...EMPTY, ...(JSON.parse(raw) as TripState) } : { ...EMPTY };
+  } catch {
+    return { ...EMPTY };
+  }
+}
+
+export function saveTrip(t: TripState) {
+  Storage.setItemSync(KEY, JSON.stringify(t));
+}
+
+/** Read, change and save in one step */
+export function updateTrip(change: (t: TripState) => void): TripState {
+  const t = loadTrip();
+  change(t);
+  saveTrip(t);
+  return t;
+}
+
+/** Starts a new, empty trip (keeps your settings) */
+export function resetTrip(): TripState {
+  const old = loadTrip();
+  const t: TripState = { ...EMPTY, notify: old.notify, home: old.home };
+  saveTrip(t);
+  return t;
+}
+
+export const localTime = (d: Date = new Date()) => {
+  const z = (n: number) => String(n).padStart(2, '0');
+  return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;
+};
+export const parseLocal = (t: string) => {
+  const [d, h] = t.split('T');
+  const [y, m, day] = d.split('-').map(Number);
+  const [hh, mm, ss] = (h || '0:0:0').split(':').map(Number);
+  return new Date(y, m - 1, day, hh, mm, ss || 0);
+};
+
+export function metres(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const R = 6371000;
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180, dLng = ((b.lng - a.lng) * Math.PI) / 180;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(x)));
+}
+
+export const chosen = (s: Stop): PlaceOption | null => (s.options && s.options.length ? s.options[Math.min(s.choice || 0, s.options.length - 1)] : null);

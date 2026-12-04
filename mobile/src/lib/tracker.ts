@@ -1,0 +1,161 @@
+import * as Location from 'expo-location';
+import * as TaskManager from 'expo-task-manager';
+import * as Notifications from 'expo-notifications';
+import { loadTrip, saveTrip, updateTrip, localTime, parseLocal, metres, type TripState } from './store';
+
+/*
+ * Recording a trip.
+ *
+ * While you move, the phone reports your position roughly every 100 m (low-power, no constant GPS).
+ * Each report pushes back a "still here?" reminder by 15 minutes. When you stop, the reports stop too,
+ * so the reminder only goes off once you have really stayed somewhere. When you move on, the place
+ * you left becomes a stop if you were there 15 minutes or more. Nothing leaves the phone.
+ */
+export const TASK = 'tripshare-location';
+const DWELL_MIN = 15;
+const SAME_SPOT_M = 150;
+const HOME_M = 1000;
+const REMINDER_ID = 'tripshare-still-here';
+export const CATEGORY = 'tripshare-stop';
+
+const minutesBetween = (a: string, b: string) => (parseLocal(b).getTime() - parseLocal(a).getTime()) / 60000;
+
+/** Closes the current spot: keeps it as a stop if you stayed long enough (and it isn't home) */
+function closeAnchor(t: TripState, leftAt: string) {
+  const a = t.anchor;
+  t.anchor = null;
+  if (!a) return;
+  const stayed = minutesBetween(a.arrived, leftAt);
+  const nearHome = t.home && metres(t.home, a) < HOME_M;
+  const existing = t.stops.find((s) => s.id === a.id);
+  if (existing) {
+    existing.end = leftAt; // added from a notification while you were there
+    return;
+  }
+  if (stayed >= DWELL_MIN && !nearHome) {
+    t.stops.push({ id: a.id, lat: a.lat, lng: a.lng, start: a.arrived, end: leftAt, source: 'live' });
+  }
+}
+
+/** Plans the "still here?" reminder for 15 minutes from now (quietly skipped at night or near home) */
+async function planReminder(t: TripState, at: { lat: number; lng: number }) {
+  await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => {});
+  if (!t.notify) return;
+  if (t.home && metres(t.home, at) < HOME_M) return;
+  // Don't ask twice about the same place
+  if (t.stops.some((s) => metres(s, at) < SAME_SPOT_M && !s.removed)) return;
+  const fireAt = new Date(Date.now() + DWELL_MIN * 60000);
+  const h = fireAt.getHours();
+  if (h >= 22 || h < 7) return;
+  await Notifications.scheduleNotificationAsync({
+    identifier: REMINDER_ID,
+    content: {
+      title: 'Somewhere good?',
+      body: 'Looks like you’ve stopped here for a while. Tap to see where you are and add it to your trip.',
+      data: { kind: 'stop' },
+      categoryIdentifier: CATEGORY,
+    },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: DWELL_MIN * 60 },
+  }).catch(() => {});
+}
+
+/** Handles a batch of positions from the phone (runs in the background too) */
+export async function handlePositions(locations: Location.LocationObject[]) {
+  const t = loadTrip();
+  if (!t.active || !locations.length) return;
+  const sorted = [...locations].sort((a, b) => a.timestamp - b.timestamp);
+  let movedAt: { lat: number; lng: number } | null = null;
+  for (const loc of sorted) {
+    if (loc.coords.accuracy && loc.coords.accuracy > 250) continue; // too vague to use
+    const p = { lat: loc.coords.latitude, lng: loc.coords.longitude };
+    const when = localTime(new Date(loc.timestamp));
+    if (t.anchor && metres(t.anchor, p) < SAME_SPOT_M) {
+      t.anchor.lastSeen = when;
+      continue;
+    }
+    // Somewhere new: close the old spot, start a new one
+    closeAnchor(t, when);
+    t.anchor = { id: `${loc.timestamp}`, lat: p.lat, lng: p.lng, arrived: when, lastSeen: when };
+    movedAt = p;
+  }
+  saveTrip(t);
+  if (movedAt) await planReminder(t, movedAt);
+}
+
+TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ data, error }) => {
+  if (error || !data?.locations) return;
+  try {
+    await handlePositions(data.locations);
+  } catch {}
+});
+
+export type StartResult = 'ok' | 'no-location' | 'no-background';
+
+/** Asks for permission and starts recording */
+export async function startRecording(): Promise<StartResult> {
+  const fg = await Location.requestForegroundPermissionsAsync();
+  if (fg.status !== 'granted') return 'no-location';
+  const bg = await Location.requestBackgroundPermissionsAsync();
+  if (bg.status !== 'granted') return 'no-background';
+  if (loadTrip().notify) await Notifications.requestPermissionsAsync().catch(() => null);
+  updateTrip((t) => {
+    t.active = true;
+    t.startedAt = t.startedAt || localTime();
+  });
+  if (!(await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false))) {
+    await Location.startLocationUpdatesAsync(TASK, {
+      accuracy: Location.Accuracy.Balanced,
+      distanceInterval: 100,
+      pausesUpdatesAutomatically: false,
+      activityType: Location.ActivityType.Other,
+      showsBackgroundLocationIndicator: false,
+      foregroundService: {
+        notificationTitle: 'tripshare is recording your trip',
+        notificationBody: 'Noticing the places you stop at. Open the app to pause.',
+      },
+    });
+  }
+  // A first position right away, so the place you start from counts
+  Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })
+    .then((loc) => handlePositions([loc]))
+    .catch(() => {});
+  return 'ok';
+}
+
+/** Pauses recording (the trip and its stops are kept) */
+export async function pauseRecording() {
+  if (await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false)) {
+    await Location.stopLocationUpdatesAsync(TASK).catch(() => {});
+  }
+  await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => {});
+  updateTrip((t) => {
+    closeAnchor(t, localTime());
+    t.active = false;
+  });
+}
+
+export async function isRecording() {
+  return Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false);
+}
+
+/** "Add" from a notification: the spot you're at becomes a stop straight away */
+export function addCurrentSpot(): string | null {
+  let id: string | null = null;
+  updateTrip((t) => {
+    const a = t.anchor;
+    if (!a) return;
+    id = a.id;
+    if (!t.stops.some((s) => s.id === a.id)) t.stops.push({ id: a.id, lat: a.lat, lng: a.lng, start: a.arrived, end: localTime(), source: 'live', added: true });
+  });
+  return id;
+}
+
+export async function setUpNotifications() {
+  Notifications.setNotificationHandler({
+    handleNotification: async () => ({ shouldShowBanner: true, shouldShowList: true, shouldPlaySound: false, shouldSetBadge: false }),
+  });
+  await Notifications.setNotificationCategoryAsync(CATEGORY, [
+    { identifier: 'add', buttonTitle: 'Add to my trip', options: { opensAppToForeground: true } },
+    { identifier: 'skip', buttonTitle: 'Not now', options: { opensAppToForeground: false, isDestructive: true } },
+  ]).catch(() => {});
+}

@@ -1,0 +1,222 @@
+/**
+ * Builds a draft trip from where and when photos were taken (server side).
+ *
+ * 1. Photos taken close together in place and time become one "stop".
+ * 2. Each stop is matched to the nearest named place with Google Places (Nearby Search).
+ * 3. Stops are grouped into cities and days, in the same shape as the other importers,
+ *    so the member checks and edits it on the usual form. Nothing here is stored.
+ */
+import { GOOGLE_PLACES_API_KEY } from '@/lib/googlePlaces';
+import type { ImportedTrip, ImportedCity, ImportedPlace } from '@/lib/tripImport';
+
+export interface Point { lat: number; lng: number; time: string | null }
+export interface Stop { lat: number; lng: number; start: string | null; end: string | null; photos: number; spread: number }
+
+const R = 6371000;
+export function metres(a: { lat: number; lng: number }, b: { lat: number; lng: number }) {
+  const dLat = ((b.lat - a.lat) * Math.PI) / 180, dLng = ((b.lng - a.lng) * Math.PI) / 180;
+  const x = Math.sin(dLat / 2) ** 2 + Math.cos((a.lat * Math.PI) / 180) * Math.cos((b.lat * Math.PI) / 180) * Math.sin(dLng / 2) ** 2;
+  return 2 * R * Math.asin(Math.min(1, Math.sqrt(x)));
+}
+const ms = (t: string | null) => (t ? Date.parse(`${t}Z`) : NaN);
+
+/** Groups photos (in time order) into stops: a new stop when you move more than ~250 m or 3+ hours pass. */
+export function groupStops(points: Point[]): Stop[] {
+  const sorted = [...points].sort((a, b) => (a.time || '').localeCompare(b.time || ''));
+  const stops: (Stop & { pts: Point[] })[] = [];
+  for (const p of sorted) {
+    const cur = stops[stops.length - 1];
+    const gap = cur && p.time && cur.end ? ms(p.time) - ms(cur.end) : 0;
+    if (cur && metres(cur, p) < 250 && !(gap > 3 * 3600_000)) {
+      cur.pts.push(p);
+      cur.lat = cur.pts.reduce((s, q) => s + q.lat, 0) / cur.pts.length;
+      cur.lng = cur.pts.reduce((s, q) => s + q.lng, 0) / cur.pts.length;
+      cur.end = p.time || cur.end;
+      cur.photos++;
+    } else {
+      stops.push({ lat: p.lat, lng: p.lng, start: p.time, end: p.time, photos: 1, spread: 0, pts: [p] });
+    }
+  }
+  return stops.map(({ pts, ...s }) => ({ ...s, spread: Math.max(0, ...pts.map((q) => metres(s, q))) }));
+}
+
+/* ------------------------------- Google Places ------------------------------- */
+
+interface Candidate {
+  id: string; name: string; types: string[]; primary: string; lat: number; lng: number;
+  city: string; country: string; address: string; maps: string; photo: string | null;
+}
+
+// Types that name an area or a road rather than a place someone visited
+const GENERIC = new Set(['route', 'street_address', 'premise', 'subpremise', 'locality', 'political', 'sublocality', 'neighborhood',
+  'administrative_area_level_1', 'administrative_area_level_2', 'administrative_area_level_3', 'country', 'postal_code', 'plus_code',
+  'geocode', 'intersection', 'bus_stop', 'transit_station', 'parking', 'atm', 'gas_station', 'electric_vehicle_charging_station',
+  'local_government_office', 'school', 'apartment_building', 'apartment_complex', 'housing_complex', 'insurance_agency',
+  'real_estate_agency', 'lawyer', 'accounting', 'dentist', 'doctor', 'hospital', 'pharmacy', 'post_office', 'storage', 'car_repair']);
+const FOOD = ['restaurant', 'cafe', 'coffee_shop', 'bar', 'bakery', 'meal_takeaway', 'food_court', 'pub', 'wine_bar', 'ice_cream_shop', 'brunch_restaurant', 'breakfast_restaurant'];
+const STAY = ['lodging', 'hotel', 'resort_hotel', 'motel', 'hostel', 'bed_and_breakfast', 'guest_house', 'campground', 'cottage', 'farmstay', 'inn', 'extended_stay_hotel'];
+
+const kindOf = (c: Candidate): 'hotel' | 'restaurant' | 'activity' => {
+  if (STAY.includes(c.primary) || (!FOOD.includes(c.primary) && c.types.some((t) => STAY.includes(t)))) return 'hotel';
+  if (FOOD.includes(c.primary) || c.types.some((t) => FOOD.includes(t) || t.endsWith('_restaurant'))) return 'restaurant';
+  return 'activity';
+};
+
+const FIELDS = ['places.id', 'places.displayName', 'places.types', 'places.primaryType', 'places.location', 'places.addressComponents',
+  'places.shortFormattedAddress', 'places.googleMapsUri', 'places.photos'].join(',');
+
+/** Places near a point, nearest first; null if Google refused the request (e.g. an unknown place type). */
+async function nearby(lat: number, lng: number, radius: number, includedTypes?: string[]): Promise<Candidate[] | null> {
+  const body: any = {
+    maxResultCount: 10,
+    rankPreference: 'DISTANCE',
+    locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius } },
+  };
+  if (includedTypes) body.includedTypes = includedTypes;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch('https://places.googleapis.com/v1/places:searchNearby', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': GOOGLE_PLACES_API_KEY, 'X-Goog-FieldMask': FIELDS },
+      body: JSON.stringify(body),
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      console.error('Places nearby failed:', res.status, data?.error?.message || '');
+      return null;
+    }
+    return (data.places || []).map((p: any) => {
+      const comp = (t: string) => (p.addressComponents || []).find((c: any) => (c.types || []).includes(t))?.longText || '';
+      return {
+        id: String(p.id),
+        name: p.displayName?.text || '',
+        types: p.types || [],
+        primary: p.primaryType || '',
+        lat: p.location?.latitude ?? lat,
+        lng: p.location?.longitude ?? lng,
+        city: comp('locality') || comp('postal_town') || comp('administrative_area_level_3') || comp('administrative_area_level_2') || comp('administrative_area_level_1'),
+        country: comp('country'),
+        address: p.shortFormattedAddress || '',
+        maps: p.googleMapsUri || `https://www.google.com/maps/place/?q=place_id:${p.id}`,
+        photo: p.photos?.[0]?.name ? `/api/places/photo?place=${encodeURIComponent(p.id)}&name=${encodeURIComponent(p.photos[0].name)}` : null,
+      } as Candidate;
+    }).filter((c: Candidate) => c.name);
+  } catch (e) {
+    console.error('Places nearby error:', e instanceof Error ? e.message : e);
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const useful = (c: Candidate) => !c.types.every((t) => GENERIC.has(t) || t === 'point_of_interest' || t === 'establishment') && !GENERIC.has(c.primary);
+
+/** The place a stop most likely was: the nearest named place, preferring a hotel for overnight stops. */
+async function matchStop(s: Stop, lookups: { n: number }): Promise<{ place: Candidate | null; areaCity: string; areaCountry: string }> {
+  const radius = Math.min(150, Math.max(60, s.spread + 40));
+  lookups.n++;
+  const all = (await nearby(s.lat, s.lng, radius)) || [];
+  const area = all[0];
+  let options = all.filter(useful);
+  const hourOf = (t: string | null) => (t ? Number(t.slice(11, 13)) : 12);
+  const night = [s.start, s.end].some((t) => { const h = hourOf(t); return h >= 21 || h < 7; });
+  if (night) {
+    const stay = options.find((c) => kindOf(c) === 'hotel');
+    if (stay) return { place: stay, areaCity: stay.city, areaCountry: stay.country };
+  }
+  if (!options.length) {
+    // Out in nature (a volcano, beach or park): look wider for a park or attraction
+    lookups.n++;
+    let wide = await nearby(s.lat, s.lng, 3000, ['tourist_attraction', 'park', 'national_park', 'hiking_area', 'beach']);
+    if (wide === null) { lookups.n++; wide = await nearby(s.lat, s.lng, 3000, ['tourist_attraction', 'park', 'national_park']); }
+    options = (wide || []).filter(useful);
+  }
+  const place = options[0] || null;
+  return { place, areaCity: place?.city || area?.city || '', areaCountry: place?.country || area?.country || '' };
+}
+
+/* ------------------------------- Building the trip ------------------------------- */
+
+const dayOf = (t: string | null) => (t ? t.slice(0, 10) : '');
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
+const monthName = (d: string) => new Date(`${d}T12:00:00Z`).toLocaleString('en-US', { month: 'long', year: 'numeric', timeZone: 'UTC' });
+
+export async function buildTripFromPhotos(points: Point[], maxStops = 60): Promise<{ trip: ImportedTrip; lookups: number }> {
+  const stops = groupStops(points);
+  const warnings: string[] = [];
+  const lookups = { n: 0 };
+  let used = stops;
+  if (stops.length > maxStops) {
+    // Keep the stops with the most photos (most likely the places that mattered), in time order
+    const keep = new Set([...stops].sort((a, b) => b.photos - a.photos).slice(0, maxStops));
+    used = stops.filter((s) => keep.has(s));
+    warnings.push(`Your photos were taken at ${stops.length} different spots, so we looked up the ${maxStops} with the most photos. Add anything missing on the next page.`);
+  }
+
+  type Visit = { stop: Stop; place: Candidate | null; city: string; country: string };
+  const visits: Visit[] = [];
+  // A few lookups at a time, to be quick without hammering the API
+  for (let i = 0; i < used.length; i += 5) {
+    const batch = await Promise.all(used.slice(i, i + 5).map((s) => matchStop(s, lookups)));
+    batch.forEach((m, j) => visits.push({ stop: used[i + j], place: m.place, city: m.areaCity, country: m.areaCountry }));
+  }
+
+  // Fill a missing city from the visit before (or after) it
+  visits.forEach((v, i) => {
+    if (!v.city) {
+      const near = visits.slice(0, i).reverse().find((x) => x.city) || visits.slice(i + 1).find((x) => x.city);
+      if (near) { v.city = near.city; v.country = v.country || near.country; }
+    }
+  });
+
+  // Cities in the order you visited them (a city you return to later appears again)
+  const cities: (ImportedCity & { firstDay: string; lastDay: string; seen: Set<string> })[] = [];
+  let unnamed = 0;
+  for (const v of visits) {
+    const name = v.city || 'Unknown place';
+    let c = cities[cities.length - 1];
+    if (!c || c.name !== name) {
+      c = { name, country: v.country, numberOfDays: 1, hotels: [], days: [], firstDay: dayOf(v.stop.start), lastDay: dayOf(v.stop.end), seen: new Set() };
+      cities.push(c);
+    }
+    if (dayOf(v.stop.start) && (!c.firstDay || dayOf(v.stop.start) < c.firstDay)) c.firstDay = dayOf(v.stop.start);
+    if (dayOf(v.stop.end) && dayOf(v.stop.end) > c.lastDay) c.lastDay = dayOf(v.stop.end);
+    if (!v.place) { unnamed++; continue; }
+    if (c.seen.has(v.place.id)) continue;
+    c.seen.add(v.place.id);
+    const item: ImportedPlace = { name: v.place.name, location: v.place.address, rating: 0, review: '', imageUrl: v.place.photo, webUrl: v.place.maps };
+    const kind = kindOf(v.place);
+    if (kind === 'hotel') { c.hotels.push(item); continue; }
+    const dayNumber = c.firstDay && dayOf(v.stop.start) ? daysBetween(c.firstDay, dayOf(v.stop.start)) + 1 : 1;
+    let d = c.days.find((x) => x.dayNumber === dayNumber);
+    if (!d) { d = { dayNumber, restaurants: [], activities: [] }; c.days.push(d); }
+    (kind === 'restaurant' ? d.restaurants : d.activities).push(item);
+  }
+  for (const c of cities) {
+    c.numberOfDays = c.firstDay && c.lastDay ? Math.max(1, daysBetween(c.firstDay, c.lastDay) + 1) : Math.max(1, c.days.length);
+    c.days.sort((a, b) => a.dayNumber - b.dayNumber);
+  }
+  if (unnamed) warnings.push(`${unnamed} ${unnamed === 1 ? 'spot' : 'spots'} had no named place nearby (a road or open countryside), so ${unnamed === 1 ? 'it was' : 'they were'} left out.`);
+  if (points.some((p) => !p.time)) warnings.push('Some photos had no date, so their order may be off.');
+  warnings.push('Places are best guesses from where each photo was taken. Check each one, remove anything private, and add your thoughts.');
+
+  const dates = points.map((p) => dayOf(p.time)).filter(Boolean).sort();
+  const startDate = dates[0] || '', endDate = dates[dates.length - 1] || '';
+  const countries = Array.from(new Set(cities.map((c) => c.country).filter(Boolean)));
+  const title = [countries.slice(0, 2).join(' & ') || cities[0]?.name || 'My trip', startDate ? monthName(startDate) : ''].filter(Boolean).join(', ');
+
+  return {
+    trip: {
+      title,
+      startDate,
+      endDate,
+      cities: cities.filter((c) => c.hotels.length || c.days.length).map(({ firstDay, lastDay, seen, ...c }) => c),
+      warnings,
+      rowCount: points.length,
+      source: 'file',
+    },
+    lookups: lookups.n,
+  };
+}

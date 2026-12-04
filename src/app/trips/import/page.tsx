@@ -4,7 +4,8 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { FEATURES } from '@/lib/features';
-import { Upload, FileSpreadsheet, AlertTriangle, ArrowRight, ArrowLeft, Sparkles } from 'lucide-react';
+import { Upload, FileSpreadsheet, AlertTriangle, ArrowRight, ArrowLeft, Sparkles, Camera } from 'lucide-react';
+import { readPhotoPoint, type PhotoPoint } from '@/lib/photoMeta';
 import { readSpreadsheet, readFileAsText, rowsToTrip, IMPORT_STORAGE_KEY, type ImportedTrip } from '@/lib/tripImport';
 
 export default function ImportTripPage() {
@@ -15,7 +16,10 @@ export default function ImportTripPage() {
   const [error, setError] = useState('');
   const [reading, setReading] = useState(false);
   const [aiAvailable, setAiAvailable] = useState(false);
-  const [readBy, setReadBy] = useState<'ai' | 'template' | null>(null);
+  const [readBy, setReadBy] = useState<'ai' | 'template' | 'photos' | null>(null);
+  const photoRef = useRef<HTMLInputElement>(null);
+  const [photoProgress, setPhotoProgress] = useState('');
+  const [photoHelp, setPhotoHelp] = useState(false);
   const [pasted, setPasted] = useState('');
 
   useEffect(() => {
@@ -127,6 +131,57 @@ export default function ImportTripPage() {
     }
   };
 
+  // Build a trip from photos: read when and where each was taken here in the browser (the pictures are
+  // never uploaded), then send just those points to be matched to places
+  const handlePhotos = async (list: FileList | null) => {
+    const files = Array.from(list || []).slice(0, 3000);
+    if (!files.length) return;
+    setFileName(`${files.length} ${files.length === 1 ? 'photo' : 'photos'}`);
+    setTrip(null);
+    setError('');
+    setPhotoHelp(false);
+    setReadBy(null);
+    setReading(true);
+    try {
+      const points: PhotoPoint[] = [];
+      let done = 0;
+      const queue = [...files];
+      const worker = async () => {
+        while (queue.length) {
+          const f = queue.shift()!;
+          const pt = await readPhotoPoint(f);
+          if (pt) points.push(pt);
+          done++;
+          if (done % 10 === 0 || done === files.length) setPhotoProgress(`Reading photo ${done} of ${files.length}…`);
+        }
+      };
+      await Promise.all(Array.from({ length: 6 }, worker));
+      if (!points.length) {
+        setPhotoHelp(true);
+        throw new Error(files.length === 1 ? 'This photo has no location saved in it.' : `None of these ${files.length} photos have a location saved in them.`);
+      }
+      setPhotoProgress(`Found where ${points.length} of ${files.length} photos were taken. Looking up the places…`);
+      const res = await fetch('/api/import/photos', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ points }),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.trip) throw new Error(d.error || 'We couldn’t build a trip from these photos.');
+      const missing = files.length - points.length;
+      const t: ImportedTrip = d.trip;
+      if (missing > 0) t.warnings.unshift(`${missing} of your ${files.length} photos had no location saved, so they were skipped.`);
+      setTrip(t);
+      setReadBy('photos');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not read these photos.');
+    } finally {
+      setReading(false);
+      setPhotoProgress('');
+      if (photoRef.current) photoRef.current.value = '';
+    }
+  };
+
   const continueToForm = () => {
     if (!trip) return;
     sessionStorage.setItem(IMPORT_STORAGE_KEY, JSON.stringify(trip));
@@ -195,11 +250,39 @@ export default function ImportTripPage() {
           </label>
         )}
 
-        {reading && <p className="font-mono text-xs tracking-[0.1em] text-[#1F6F78] mb-4">READING YOUR TRIP… THIS CAN TAKE UP TO A MINUTE</p>}
+        {/* Build it from photos */}
+        <label className="flex flex-wrap items-center justify-between gap-x-6 gap-y-3 border border-[#13212B] bg-white p-4 sm:p-5 mb-6 cursor-pointer">
+          <span className="min-w-0 flex-[1_1_260px]">
+            <span className="flex items-center gap-2 font-serif text-[22px]"><Camera className="w-5 h-5 text-[#1F6F78]" /> Or build it from your photos</span>
+            <span className="block text-sm text-[#5B6A73] mt-1">Pick the photos from your trip. We read when and where each one was taken and find the hotels, restaurants and sights. Your photos stay on your device: only the time and place are used.</span>
+            <span className="block text-sm text-[#13212B] mt-2"><b>On an iPhone:</b> in the photo picker, tap <b>Options</b> and turn on <b>Location</b> before tapping Done.</span>
+          </span>
+          <span className={`${BTN} border border-[#13212B] hover:bg-[#13212B] hover:text-[#F8F6F1]`}><Camera className="w-4 h-4" /> Choose photos</span>
+          <input
+            ref={photoRef}
+            type="file"
+            accept="image/*,.heic,.heif"
+            multiple
+            className="sr-only"
+            onChange={(e) => handlePhotos(e.target.files)}
+          />
+        </label>
+
+        {reading && <p className="font-mono text-xs tracking-[0.1em] text-[#1F6F78] mb-4">{photoProgress ? photoProgress.toUpperCase() : 'READING YOUR TRIP… THIS CAN TAKE UP TO A MINUTE'}</p>}
         {fileName && !reading && !error && trip && (
           <p className="mb-4 text-sm text-[#5B6A73] flex items-center gap-1"><FileSpreadsheet className="w-4 h-4" /> Read from: {fileName}</p>
         )}
         {error && <p className="mb-6 text-sm text-red-800 bg-red-50 border border-red-200 px-3 py-2">{error}</p>}
+        {photoHelp && (
+          <div className="mb-6 border border-[#EADFC8] bg-[#FBF6EC] px-4 py-3 text-sm text-[#5A4A2B]">
+            <p className="font-medium mb-1">How to include the location</p>
+            <ul className="list-disc pl-5 space-y-1">
+              <li>On an iPhone, the photo picker removes the location unless you ask for it. Choose the photos again, tap <b>Options</b> in the picker and turn on <b>Location</b>.</li>
+              <li>Check your camera saves locations: <b>Settings → Privacy &amp; Security → Location Services → Camera</b> should be “While Using”.</li>
+              <li>Screenshots and photos saved from messages usually have no location.</li>
+            </ul>
+          </div>
+        )}
 
         {/* The result */}
         {trip && (
@@ -208,6 +291,7 @@ export default function ImportTripPage() {
             <p className="font-serif text-[26px] leading-tight">{trip.title || 'Untitled trip'}</p>
             {trip.startDate && trip.endDate && <p className="font-mono text-xs text-[#5B6A73] mt-1">{trip.startDate} TO {trip.endDate}</p>}
             {readBy === 'ai' && <p className="text-sm text-[#5B6A73] mt-2">Read by AI. It can make mistakes, and you can fix anything on the next page.</p>}
+            {readBy === 'photos' && <p className="text-sm text-[#5B6A73] mt-2">Built from where your photos were taken. Places are best guesses: check each one and add your thoughts on the next page.</p>}
             <ul className="mt-4 border-t border-[#13212B]">
               {trip.cities.map((c, i) => (
                 <li key={i} className="py-3 border-b border-[#E2DDD5] flex flex-wrap gap-x-4 gap-y-1 items-baseline">

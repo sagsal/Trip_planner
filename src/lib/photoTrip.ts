@@ -52,7 +52,8 @@ const GENERIC = new Set(['route', 'street_address', 'premise', 'subpremise', 'lo
   'administrative_area_level_1', 'administrative_area_level_2', 'administrative_area_level_3', 'country', 'postal_code', 'plus_code',
   'geocode', 'intersection', 'bus_stop', 'transit_station', 'parking', 'atm', 'gas_station', 'electric_vehicle_charging_station',
   'local_government_office', 'school', 'apartment_building', 'apartment_complex', 'housing_complex', 'insurance_agency',
-  'real_estate_agency', 'lawyer', 'accounting', 'dentist', 'doctor', 'hospital', 'pharmacy', 'post_office', 'storage', 'car_repair']);
+  'real_estate_agency', 'lawyer', 'accounting', 'dentist', 'doctor', 'hospital', 'pharmacy', 'post_office', 'storage', 'car_repair',
+  'courthouse', 'police', 'city_hall', 'embassy', 'corporate_office', 'consultant', 'general_contractor', 'finance', 'bank', 'laundry', 'moving_company', 'electrician', 'plumber']);
 const FOOD = ['restaurant', 'cafe', 'coffee_shop', 'bar', 'bakery', 'meal_takeaway', 'food_court', 'pub', 'wine_bar', 'ice_cream_shop', 'brunch_restaurant', 'breakfast_restaurant'];
 const STAY = ['lodging', 'hotel', 'resort_hotel', 'motel', 'hostel', 'bed_and_breakfast', 'guest_house', 'campground', 'cottage', 'farmstay', 'inn', 'extended_stay_hotel'];
 
@@ -123,9 +124,20 @@ export async function matchStop(s: Stop, lookups: { n: number }): Promise<{ plac
   let options = all.filter(useful);
   const hourOf = (t: string | null) => (t ? Number(t.slice(11, 13)) : 12);
   const night = [s.start, s.end].some((t) => { const h = hourOf(t); return h >= 21 || h < 7; });
-  if (night) {
-    const stay = options.find((c) => kindOf(c) === 'hotel');
+  const hours = s.start && s.end ? (ms(s.end) - ms(s.start)) / 3600000 : 0;
+  // Where you slept: a long stop over the night (or a very long one)
+  const overnight = (night && hours >= 4) || hours >= 7 || (night && !s.end);
+  if (overnight) {
+    let stay = options.find((c) => kindOf(c) === 'hotel');
+    if (!stay) {
+      lookups.n++;
+      stay = ((await nearby(s.lat, s.lng, 400, ['lodging'])) || []).find(useful);
+      if (stay) options = [stay, ...options];
+    }
     if (stay) return { place: stay, options: [stay, ...options.filter((c) => c !== stay)].slice(0, 6), areaCity: stay.city, areaCountry: stay.country };
+  } else if (options.some((c) => kindOf(c) !== 'hotel')) {
+    // A daytime visit is rarely your hotel: list hotels and rentals after everything else
+    options = [...options.filter((c) => kindOf(c) !== 'hotel'), ...options.filter((c) => kindOf(c) === 'hotel')];
   }
   if (!options.length) {
     // Out in nature (a volcano, beach or park): look wider for a park or attraction

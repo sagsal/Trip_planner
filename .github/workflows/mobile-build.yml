@@ -1,0 +1,55 @@
+name: Mobile app build (TestFlight)
+# Run by hand: builds the iPhone app on Expo's servers and sends it to TestFlight.
+# Needs these GitHub secrets (added by the site owner, never in the code):
+#   EXPO_TOKEN            - from expo.dev → Account settings → Access tokens
+#   ASC_KEY_ID            - App Store Connect → Users and Access → Integrations → key ID
+#   ASC_ISSUER_ID         - the Issuer ID shown on the same page
+#   ASC_KEY_P8            - the contents of the downloaded .p8 key file
+#   APPLE_TEAM_ID         - developer.apple.com → Account → Membership details → Team ID
+#   ASC_APP_ID            - App Store Connect → the tripshare app → App Information → Apple ID (a number)
+on:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+      EXPO_ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+      EXPO_ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+      EXPO_APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+      EXPO_APPLE_TEAM_TYPE: INDIVIDUAL
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Check the secrets are there (names only)
+        run: |
+          for v in EXPO_TOKEN EXPO_ASC_KEY_ID EXPO_ASC_ISSUER_ID EXPO_APPLE_TEAM_ID; do
+            if [ -z "${!v}" ]; then echo "Missing secret for $v"; missing=1; else echo "$v is set"; fi
+          done
+          if [ -z "${{ secrets.ASC_KEY_P8 }}" ]; then echo "Missing secret ASC_KEY_P8"; missing=1; else echo "ASC_KEY_P8 is set"; fi
+          if [ -z "${{ secrets.ASC_APP_ID }}" ]; then echo "Missing secret ASC_APP_ID"; missing=1; else echo "ASC_APP_ID is set"; fi
+          [ -z "$missing" ]
+      - run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+      - name: App Store Connect key file
+        run: |
+          printf '%s' "${{ secrets.ASC_KEY_P8 }}" > /tmp/asc_key.p8
+          echo "EXPO_ASC_API_KEY_PATH=/tmp/asc_key.p8" >> "$GITHUB_ENV"
+      - name: Link the Expo project (first time only)
+        run: |
+          if ! grep -q '"projectId"' app.json; then
+            npx --yes eas-cli@latest init --non-interactive --force
+            cd .. && git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com"
+            git add mobile/app.json && git commit -m "Link the mobile app to its Expo project" && git push
+          fi
+      - name: Set the App Store app ID
+        run: |
+          node -e "const f='eas.json';const j=require('./'+f);j.submit.production.ios={ascAppId:'${{ secrets.ASC_APP_ID }}',appleTeamId:process.env.EXPO_APPLE_TEAM_ID};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+      - name: Build and send to TestFlight
+        run: npx --yes eas-cli@latest build --platform ios --profile production --non-interactive --auto-submit --wait

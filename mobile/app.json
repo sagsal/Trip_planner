@@ -7,11 +7,6 @@
     "icon": "./assets/icon.png",
     "scheme": "tripshare",
     "userInterfaceStyle": "light",
-    "splash": {
-      "image": "./assets/splash-icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#F8F6F1"
-    },
     "ios": {
       "supportsTablet": false,
       "bundleIdentifier": "org.tripshare.app",

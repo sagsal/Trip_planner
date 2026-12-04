@@ -152,7 +152,15 @@ export default function ImportTripPage() {
         while (queue.length) {
           const f = queue.shift()!;
           const pt = await readPhotoPoint(f);
-          if (pt) points.push(pt);
+          if (pt) {
+            // No date inside the photo: use the date the phone gives the file, when it looks real
+            if (!pt.time && f.lastModified && f.lastModified < Date.now() - 60_000) {
+              const d = new Date(f.lastModified);
+              const z = (n: number) => String(n).padStart(2, '0');
+              pt.time = `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T${z(d.getHours())}:${z(d.getMinutes())}:${z(d.getSeconds())}`;
+            }
+            points.push(pt);
+          }
           done++;
           if (done % 10 === 0 || done === files.length) setPhotoProgress(`Reading photo ${done} of ${files.length}…`);
         }
@@ -163,10 +171,12 @@ export default function ImportTripPage() {
       const to = photoFrom && photoTo && photoFrom > photoTo ? photoFrom : photoTo;
       let outside = 0;
       if (from || to) {
-        const inRange = points.filter((p) => p.time && (!from || p.time.slice(0, 10) >= from) && (!to || p.time.slice(0, 10) <= to));
+        // Photos with no date at all are kept (we can't tell), only dated photos outside the trip are dropped
+        const inRange = points.filter((p) => !p.time || ((!from || p.time.slice(0, 10) >= from) && (!to || p.time.slice(0, 10) <= to)));
         outside = points.length - inRange.length;
+        const withLoc = points.length;
         points.splice(0, points.length, ...inRange);
-        if (!points.length && outside) throw new Error(`None of these photos were taken between your trip dates. Check the dates and try again.`);
+        if (!points.length && outside) throw new Error(`${withLoc} of your ${files.length} photos have a location, but none were taken between your trip dates. Check the dates and try again.`);
       }
       if (!points.length) {
         setPhotoHelp(true);

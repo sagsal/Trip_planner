@@ -9,6 +9,11 @@ name: Mobile app build (TestFlight)
 #   ASC_APP_ID            - App Store Connect → the tripshare app → App Information → Apple ID (a number)
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: "build (build + send to TestFlight), submit (send the latest finished build), or status"
+        required: false
+        default: build
 permissions:
   contents: write
 jobs:
@@ -54,6 +59,7 @@ jobs:
             git add mobile/app.json && git commit -m "Link the mobile app to its Expo project" && git push
           fi
       - name: Create the signing certificate and profile
+        if: ${{ inputs.mode == '' || inputs.mode == 'build' }}
         working-directory: .
         env:
           ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
@@ -63,7 +69,16 @@ jobs:
       - name: Use those signing files and set the App Store app ID
         env:
           ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
+          MODE: ${{ inputs.mode }}
         run: |
-          node -e "const f='eas.json';const j=require('./'+f);j.build.production.credentialsSource='local';j.submit.production.ios={ascAppId:process.env.ASC_APP_ID,appleTeamId:process.env.EXPO_APPLE_TEAM_ID};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const f='eas.json';const j=require('./'+f);if(process.env.MODE!=='submit'&&process.env.MODE!=='status')j.build.production.credentialsSource='local';j.submit.production.ios={ascAppId:process.env.ASC_APP_ID,appleTeamId:process.env.EXPO_APPLE_TEAM_ID,ascApiKeyPath:'/tmp/asc_key.p8',ascApiKeyId:process.env.EXPO_ASC_KEY_ID.trim(),ascApiKeyIssuerId:process.env.EXPO_ASC_ISSUER_ID.trim()};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+      - name: Latest builds
+        run: npx --yes eas-cli@latest build:list --platform ios --limit 3 --non-interactive --json | node -e 'let s="";process.stdin.on("data",d=>s+=d).on("end",()=>{for(const b of JSON.parse(s))console.log("Build",b.appBuildVersion,b.status,b.createdAt,b.error?("— "+(b.error.message||"")):"")})' || true
       - name: Build and send to TestFlight
+        if: ${{ inputs.mode == '' || inputs.mode == 'build' }}
+        env:
+          EAS_BUILD_NO_EXPO_GO_WARNING: "true"
         run: npx --yes eas-cli@latest build --platform ios --profile production --non-interactive --auto-submit --wait
+      - name: Send the latest finished build to TestFlight
+        if: ${{ inputs.mode == 'submit' }}
+        run: npx --yes eas-cli@latest submit --platform ios --profile production --latest --non-interactive --wait

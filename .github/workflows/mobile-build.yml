@@ -43,40 +43,8 @@ jobs:
           KID: ${{ secrets.ASC_KEY_ID }}
           ISS: ${{ secrets.ASC_ISSUER_ID }}
         run: |
-          # Rebuild the key file whatever happened to its line breaks when pasted; report its shape only
-          node -e '
-            const raw = process.env.ASC_KEY_P8 || "";
-            const body = raw.replace(/-----(BEGIN|END)[A-Z ]*-----/g, "").replace(/[^A-Za-z0-9+\/=]/g, "");
-            console.log("Key: had BEGIN line:", /BEGIN/.test(raw), "| had END line:", /END/.test(raw), "| lines:", raw.split(/\r?\n/).length, "| key characters:", body.length);
-            // Shape only (lengths and the standard opening bytes), never the key itself
-            console.log("Line lengths:", raw.split(/\r?\n/).map((l) => (/-----/.test(l) ? "[" + l.replace(/[^A-Z -]/g, "?") + "]" : l.length)).join(", "));
-            const der = Buffer.from(body, "base64");
-            console.log("Decoded bytes:", der.length, "| starts with:", der.subarray(0, 3).toString("hex"), "| non-base64 characters removed:", raw.replace(/-----(BEGIN|END)[A-Z ]*-----/g, "").replace(/[A-Za-z0-9+\/=\s]/g, "").length);
-            let pem = "-----BEGIN PRIVATE KEY-----\n" + body.match(/.{1,64}/g).join("\n") + "\n-----END PRIVATE KEY-----\n";
-            require("fs").writeFileSync("/tmp/asc_key.p8", pem);
-            // Every Apple .p8 key has the same fixed bytes around its secret parts. Check them, and put back any
-            // that a copy-and-paste changed (this never touches the secret bytes themselves).
-            const fixed = { 0: "308193020100301306072a8648ce3d020106082a8648ce3d030107047930770201010420", 68: "a00a06082a8648ce3d030107a14403420004" };
-            const d = Buffer.from(body, "base64");
-            console.log("Decoded bytes:", d.length, "(Apple keys: 150)");
-            let repaired = 0;
-            if (d.length === 150) for (const [at, hex] of Object.entries(fixed)) {
-              const want = Buffer.from(hex, "hex");
-              for (let i = 0; i < want.length; i++) if (d[Number(at) + i] !== want[i]) { d[Number(at) + i] = want[i]; repaired++; }
-            }
-            console.log(repaired ? "Restored " + repaired + " standard byte(s) changed in copying" : "Standard parts all correct");
-            pem = "-----BEGIN PRIVATE KEY-----\n" + d.toString("base64").match(/.{1,64}/g).join("\n") + "\n-----END PRIVATE KEY-----\n";
-            require("fs").writeFileSync("/tmp/asc_key.p8", pem);
-            try { require("crypto").createPrivateKey(pem); console.log("Key reads correctly"); } catch (e) { console.log("Key still unreadable:", e.message); process.exit(1); }
-            // The key file also carries its public half: if it matches the private part, the secret bytes are intact
-            const crypto = require("crypto");
-            const ecdh = crypto.createECDH("prime256v1");
-            ecdh.setPrivateKey(d.subarray(36, 68));
-            console.log(ecdh.getPublicKey().equals(d.subarray(86, 151)) ? "Private and public halves match: the key is intact" : "Private and public halves DO NOT match: the secret part was changed in copying");
-            const kid = (process.env.KID || "").trim(), iss = (process.env.ISS || "").trim();
-            if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(iss)) console.log("Issuer ID shape:", iss.replace(/[0-9a-f]/gi, "x"), "(expected xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx)");
-            console.log("Key ID looks like an Apple key ID:", /^[A-Z0-9]{10}$/.test(kid), "| Issuer ID looks like an issuer ID:", /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(iss));
-          '
+          node ../.github/mobile/fix-key.js
+          node -e 'const k=(process.env.KID||"").trim(),i=(process.env.ISS||"").trim();console.log("Key ID looks right:",/^[A-Z0-9]{10}$/.test(k),"| Issuer ID looks right:",/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(i))'
           echo "EXPO_ASC_API_KEY_PATH=/tmp/asc_key.p8" >> "$GITHUB_ENV"
       - name: Link the Expo project (first time only)
         run: |

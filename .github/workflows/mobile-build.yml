@@ -40,6 +40,8 @@ jobs:
       - name: App Store Connect key file
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+          KID: ${{ secrets.ASC_KEY_ID }}
+          ISS: ${{ secrets.ASC_ISSUER_ID }}
         run: |
           # Rebuild the key file whatever happened to its line breaks when pasted; report its shape only
           node -e '
@@ -66,6 +68,13 @@ jobs:
             pem = "-----BEGIN PRIVATE KEY-----\n" + d.toString("base64").match(/.{1,64}/g).join("\n") + "\n-----END PRIVATE KEY-----\n";
             require("fs").writeFileSync("/tmp/asc_key.p8", pem);
             try { require("crypto").createPrivateKey(pem); console.log("Key reads correctly"); } catch (e) { console.log("Key still unreadable:", e.message); process.exit(1); }
+            // The key file also carries its public half: if it matches the private part, the secret bytes are intact
+            const crypto = require("crypto");
+            const ecdh = crypto.createECDH("prime256v1");
+            ecdh.setPrivateKey(d.subarray(36, 68));
+            console.log(ecdh.getPublicKey().equals(d.subarray(86, 151)) ? "Private and public halves match: the key is intact" : "Private and public halves DO NOT match: the secret part was changed in copying");
+            const kid = process.env.KID || "", iss = process.env.ISS || "";
+            console.log("Key ID looks like an Apple key ID:", /^[A-Z0-9]{10}$/.test(kid), "| Issuer ID looks like an issuer ID:", /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(iss));
           '
           echo "EXPO_ASC_API_KEY_PATH=/tmp/asc_key.p8" >> "$GITHUB_ENV"
       - name: Link the Expo project (first time only)

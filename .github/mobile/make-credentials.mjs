@@ -6,7 +6,9 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 
-const { ASC_KEY_ID, ASC_ISSUER_ID, ASC_KEY_PATH, BUNDLE_ID = 'org.tripshare.app' } = process.env;
+const { ASC_KEY_PATH, BUNDLE_ID = 'org.tripshare.app' } = process.env;
+const ASC_KEY_ID = (process.env.ASC_KEY_ID || '').trim();
+const ASC_ISSUER_ID = (process.env.ASC_ISSUER_ID || '').trim();
 const OUT = 'mobile/credentials';
 const PROFILE_PREFIX = 'tripshare-ci';
 

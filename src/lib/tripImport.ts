@@ -8,6 +8,7 @@
  * No extra packages: .xlsx files are zip archives of XML, read with the browser's
  * built-in DecompressionStream and DOMParser.
  */
+import type { Arrival, TravelInfo } from '@/lib/travel';
 
 export interface ImportedPlace {
   name: string;
@@ -25,6 +26,8 @@ export interface ImportedCity {
   numberOfDays: number;
   hotels: ImportedPlace[];
   days: { dayNumber: number; restaurants: ImportedPlace[]; activities: ImportedPlace[] }[];
+  /** How you got to this city (from the app) */
+  arrival?: Arrival;
 }
 
 export interface ImportedTrip {
@@ -37,6 +40,8 @@ export interface ImportedTrip {
   source?: 'file' | 'sandbox';
   region?: string;
   tripType?: string;
+  /** Flights to and from the trip (from the app) */
+  travelInfo?: TravelInfo;
 }
 
 /* ---------------------------- reading files ---------------------------- */

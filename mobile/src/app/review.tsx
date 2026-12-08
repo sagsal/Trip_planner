@@ -4,7 +4,8 @@ import { router, useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { api, getMember, ApiError } from '../lib/api';
-import { loadTrip, updateTrip, chosen, parseLocal, type Stop, type Kind, type TripState } from '../lib/store';
+import { loadTrip, updateTrip, chosen, parseLocal, type Stop, type Kind, type TripState, type LegEdit } from '../lib/store';
+import { findLegs, MODES, modeOf, type Leg } from '../lib/legs';
 import { matchStops } from '../lib/match';
 import { C, SITE } from '../lib/theme';
 import { Button, Note, Kicker } from '../components/ui';
@@ -47,17 +48,27 @@ export default function Review() {
   const stops = trip.stops.filter((s) => s.options && s.options.length);
   const kept = stops.filter((s) => !s.removed);
   const waiting = trip.stops.filter((s) => !s.options && !s.removed).length;
+  const changeLeg = (id: string, f: (e: LegEdit) => void) => setTrip(updateTrip((t) => { t.legs = t.legs || {}; const e = t.legs[id] || {}; f(e); t.legs[id] = e; }));
+  const legs = useMemo(() => findLegs(kept, trip.legs), [kept, trip.legs]);
+  // Airports and stations you passed through show as part of the journey, not as places
+  const covered = useMemo(() => new Set(legs.flatMap((l) => l.covers)), [legs]);
+  const places = kept.filter((x) => !covered.has(x.id));
+  type Entry = { leg: Leg; stop?: undefined } | { stop: Stop; leg?: undefined };
   const days = useMemo(() => {
-    const m = new Map<string, Stop[]>();
-    for (const s of [...stops].sort((a, b) => a.start.localeCompare(b.start))) {
-      const d = s.start.slice(0, 10);
-      m.set(d, [...(m.get(d) || []), s]);
+    const entries: [string, Entry][] = [
+      ...stops.filter((x) => !covered.has(x.id)).map((x) => [`${x.start}1`, { stop: x }] as [string, Entry]),
+      ...legs.map((l) => [`${l.at}0`, { leg: l }] as [string, Entry]),
+    ];
+    const m = new Map<string, Entry[]>();
+    for (const [key, e] of entries.sort((a, b) => a[0].localeCompare(b[0]))) {
+      const d = key.slice(0, 10);
+      m.set(d, [...(m.get(d) || []), e]);
     }
     return [...m.entries()];
-  }, [stops]);
+  }, [stops, legs, covered]);
 
   const save = async (publish: boolean) => {
-    if (!kept.length) return Alert.alert('Nothing to save yet', 'Keep at least one place in your trip.');
+    if (!places.length) return Alert.alert('Nothing to save yet', 'Keep at least one place in your trip.');
     const member = await getMember();
     if (!member) return router.replace('/login');
     setSaving(publish ? 'publish' : 'draft');
@@ -65,14 +76,15 @@ export default function Review() {
     try {
       // tripshare groups your places into cities and days
       const { trip: built } = await api<{ trip: any }>('/api/app/build', {
-        items: kept.map((s) => {
+        items: places.map((s) => {
           const p = chosen(s)!;
           return { lat: p.lat, lng: p.lng, start: s.start, end: s.end, kind: s.kind || p.kind, review: s.review || '', rating: s.rating || 0, city: p.city || s.city, country: p.country || s.country, place: p };
         }),
+        legs: legs.filter((l) => !l.removed).map((l) => ({ mode: l.mode, from: l.from, to: l.to, operator: l.operator, flightNumber: l.mode === 'flight' ? l.flightNumber : '', details: l.details, at: l.at })),
       });
       const cities = built.cities || [];
       const countries = Array.from(new Set(cities.map((c: any) => c.country).filter(Boolean)));
-      const cover = kept.map((s) => chosen(s)?.photo).find((p) => p && p.startsWith('/api/places/photo?')) || null;
+      const cover = places.map((s) => chosen(s)?.photo).find((p) => p && p.startsWith('/api/places/photo?')) || null;
       const res = await api<{ trip?: { id: string }; id?: string }>('/api/trips', {
         title: (title.trim() || built.title || 'My trip').slice(0, 120),
         description: '',
@@ -86,7 +98,9 @@ export default function Review() {
           numberOfDays: c.numberOfDays,
           hotels: c.hotels,
           days: c.days,
+          arrival: c.arrival || null,
         })),
+        travelInfo: built.travelInfo || null,
         userId: member.id,
         userName: member.name,
         userEmail: member.email,
@@ -130,7 +144,8 @@ export default function Review() {
         {days.map(([day, list], di) => (
           <View key={day} style={{ marginBottom: 8 }}>
             <Kicker style={{ marginTop: 14 }}>{`DAY ${di + 1} · ${dayLabel(day).toUpperCase()}`}</Kicker>
-            {list.map((stop) => {
+            {list.map(({ stop, leg }) => {
+              if (leg) return <LegCard key={leg.id} leg={leg} change={(f) => changeLeg(leg.id, f)} />;
               const p = chosen(stop)!;
               const kind = stop.kind || p.kind;
               const out = !!stop.removed;
@@ -189,13 +204,13 @@ export default function Review() {
           </View>
         ))}
 
-        {kept.length > 0 && (
+        {places.length > 0 && (
           <View style={{ marginTop: 18 }}>
             <Text style={s.label}>TRIP NAME</Text>
             <TextInput style={s.input} value={title} onChangeText={setTitle} placeholder="e.g. Costa Rica with the kids" placeholderTextColor={C.quiet} />
             <Button label="PUBLISH MY TRIP" onPress={() => save(true)} busy={saving === 'publish'} disabled={!!saving && saving !== 'publish'} />
             <Button kind="outline" label="SAVE AS DRAFT" onPress={() => save(false)} busy={saving === 'draft'} disabled={!!saving && saving !== 'draft'} style={{ marginTop: 10 }} />
-            <Text style={[s.meta, { marginTop: 10 }]}>{kept.length} {kept.length === 1 ? 'place' : 'places'} will be included. You can add more detail later on tripshare.org.</Text>
+            <Text style={[s.meta, { marginTop: 10 }]}>{places.length} {places.length === 1 ? 'place' : 'places'}{legs.some((l) => !l.removed) ? ` and ${legs.filter((l) => !l.removed).length} ${legs.filter((l) => !l.removed).length === 1 ? 'journey' : 'journeys'}` : ''} will be included. You can add more detail later on tripshare.org.</Text>
           </View>
         )}
       </ScrollView>
@@ -203,7 +218,66 @@ export default function Review() {
   );
 }
 
+/** A flight or drive between two places: what it was, who with, and any tips */
+function LegCard({ leg, change }: { leg: Leg; change: (f: (e: LegEdit) => void) => void }) {
+  const m = modeOf(leg.mode);
+  const out = leg.removed;
+  return (
+    <View style={[s.leg, out && { opacity: 0.55 }]}>
+      <Text style={s.legTitle}>{m.icon}  {m.label.toUpperCase()} · {leg.km.toLocaleString()} KM</Text>
+      <Text style={s.legRoute}>{leg.from || 'Somewhere'} → {leg.to || 'somewhere'}</Text>
+      <Text style={s.meta}>{`Left ${timeLabel(leg.left)}, arrived ${leg.left.slice(0, 10) === leg.at.slice(0, 10) ? '' : `${dayLabel(leg.at)} `}${timeLabel(leg.at)}`}</Text>
+      <Pressable onPress={() => change((e) => { e.removed = !e.removed; })} hitSlop={8}>
+        <Text style={[s.toggle, { color: out ? C.teal : C.red }]}>{out ? 'ADD BACK' : 'LEAVE OUT'}</Text>
+      </Pressable>
+      {!out && (
+        <>
+          <View style={s.chips}>
+            {MODES.map((x) => (
+              <Pressable key={x.mode} onPress={() => change((e) => { e.mode = x.mode; })} style={[s.chip, leg.mode === x.mode && s.chipOn]}>
+                <Text style={[s.chipText, leg.mode === x.mode && { color: C.paper }]}>{x.label}</Text>
+              </Pressable>
+            ))}
+          </View>
+          <View style={{ flexDirection: 'row', gap: 8, marginTop: 10 }}>
+            <TextInput
+              key={`op-${leg.mode}`}
+              style={[s.field, { flex: 2 }]}
+              placeholder={m.operator}
+              placeholderTextColor={C.quiet}
+              defaultValue={leg.operator}
+              onEndEditing={(e) => change((x) => { x.operator = e.nativeEvent.text.trim(); })}
+            />
+            {leg.mode === 'flight' && (
+              <TextInput
+                style={[s.field, { flex: 1 }]}
+                placeholder="Flight no."
+                placeholderTextColor={C.quiet}
+                autoCapitalize="characters"
+                defaultValue={leg.flightNumber}
+                onEndEditing={(e) => change((x) => { x.flightNumber = e.nativeEvent.text.trim(); })}
+              />
+            )}
+          </View>
+          <TextInput
+            style={s.comment}
+            placeholder={leg.mode === 'flight' ? 'Anything worth knowing? Seats, lounges, connections…' : 'How was the trip? Road conditions, stops on the way, tips…'}
+            placeholderTextColor={C.quiet}
+            multiline
+            defaultValue={leg.details}
+            onEndEditing={(e) => change((x) => { x.details = e.nativeEvent.text; })}
+          />
+        </>
+      )}
+    </View>
+  );
+}
+
 const s = StyleSheet.create({
+  leg: { borderLeftWidth: 3, borderLeftColor: C.teal, backgroundColor: C.paper, paddingVertical: 10, paddingLeft: 14, paddingRight: 4, marginBottom: 12 },
+  legTitle: { fontFamily: 'Menlo', fontSize: 11, letterSpacing: 1.2, color: C.teal },
+  legRoute: { fontFamily: 'Georgia', fontSize: 17, color: C.ink, marginTop: 4 },
+  field: { minHeight: 44, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, paddingHorizontal: 10, fontSize: 15, color: C.ink },
   wrap: { padding: 18, paddingBottom: 60 },
   intro: { fontSize: 15, lineHeight: 21, color: C.inkSoft, marginBottom: 14 },
   card: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, padding: 14, marginBottom: 12 },

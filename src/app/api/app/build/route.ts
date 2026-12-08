@@ -1,11 +1,13 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/session';
-import { assembleTrip, type Visit, type Kind } from '@/lib/photoTrip';
+import { assembleTrip, type Visit, type Kind, type Leg } from '@/lib/photoTrip';
+import { TRAVEL_MODES } from '@/lib/travel';
 
 export const dynamic = 'force-dynamic';
 
 /*
  * For the mobile app. POST { items: [the places the member kept, with their comments and ratings] }
+ * and legs: [{ mode, from, to, operator, flightNumber, details, at }] (how they travelled between places)
  * → { trip } in the import format (cities in order, days, stays), ready to save as a trip.
  * No lookups and nothing stored here.
  */
@@ -44,7 +46,16 @@ export async function POST(request: NextRequest) {
   if (!visits.length) return NextResponse.json({ error: 'Add at least one place to your trip.' }, { status: 400 });
   visits.sort((a, b) => (a.stop.start || '').localeCompare(b.stop.start || ''));
 
-  const trip = assembleTrip(visits);
+  // Journeys between places (flights, drives…) the member kept
+  const legs: Leg[] = (Array.isArray(body?.legs) ? body.legs.slice(0, 60) : [])
+    .map((l: any) => ({
+      mode: TRAVEL_MODES.some((m) => m.value === l?.mode) ? l.mode : 'car',
+      from: text(l?.from, 60), to: text(l?.to, 60), operator: text(l?.operator, 80),
+      flightNumber: text(l?.flightNumber, 20), details: text(l?.details, 1000), at: time(l?.at) || '',
+    }))
+    .filter((l: Leg) => l.at && (l.from || l.to));
+
+  const trip = assembleTrip(visits, [], undefined, legs);
   trip.warnings = [];
   return NextResponse.json({ trip }, { headers: { 'Cache-Control': 'no-store' } });
 }

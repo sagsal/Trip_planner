@@ -12,6 +12,8 @@ export interface PlaceOption {
   maps: string;
   lat: number;
   lng: number;
+  /** An airport, station or ferry terminal: part of a journey rather than a place you visited */
+  transport?: TravelMode | null;
 }
 export type Kind = 'hotel' | 'restaurant' | 'activity';
 
@@ -51,7 +53,12 @@ export interface TripState {
   /** Your home: stops near it are never recorded */
   home: { lat: number; lng: number } | null;
   title?: string;
+  /** What you changed about each journey between places (keyed by the two stops it joins) */
+  legs?: Record<string, LegEdit>;
 }
+
+export type TravelMode = 'flight' | 'car' | 'boat' | 'train' | 'bus';
+export interface LegEdit { mode?: TravelMode; operator?: string; flightNumber?: string; details?: string; removed?: boolean }
 
 const KEY = 'tripshare-trip';
 const EMPTY: TripState = { active: false, startedAt: null, notify: true, anchor: null, stops: [], home: null };

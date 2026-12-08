@@ -2,7 +2,7 @@ import { NextRequest, NextResponse } from 'next/server';
 import { requireUser } from '@/lib/session';
 import { prisma } from '@/lib/prisma';
 import { GOOGLE_PLACES_API_KEY } from '@/lib/googlePlaces';
-import { groupStops, matchStop, kindOf, type Point, type Stop } from '@/lib/photoTrip';
+import { groupStops, matchStop, kindOf, transportOf, type Point, type Stop } from '@/lib/photoTrip';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120;
@@ -51,7 +51,7 @@ export async function POST(request: NextRequest) {
       out.push({
         lat: s.lat, lng: s.lng, start: s.start, end: s.end, photos: s.photos,
         city: m.areaCity, country: m.areaCountry,
-        options: m.options.map((c) => ({ id: c.id, name: c.name, kind: kindOf(c), address: c.address, city: c.city, country: c.country, photo: c.photo, maps: c.maps, lat: c.lat, lng: c.lng })),
+        options: m.options.map((c) => ({ id: c.id, name: c.name, kind: kindOf(c), transport: transportOf(c), address: c.address, city: c.city, country: c.country, photo: c.photo, maps: c.maps, lat: c.lat, lng: c.lng })),
       });
     });
   }

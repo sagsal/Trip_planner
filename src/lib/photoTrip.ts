@@ -8,6 +8,7 @@
  */
 import { GOOGLE_PLACES_API_KEY } from '@/lib/googlePlaces';
 import type { ImportedTrip, ImportedCity, ImportedPlace } from '@/lib/tripImport';
+import type { Arrival, FlightLeg, TravelMode } from '@/lib/travel';
 
 export interface Point { lat: number; lng: number; time: string | null }
 export interface Stop { lat: number; lng: number; start: string | null; end: string | null; photos: number; spread: number }
@@ -58,6 +59,17 @@ const FOOD = ['restaurant', 'cafe', 'coffee_shop', 'bar', 'bakery', 'meal_takeaw
 const STAY = ['lodging', 'hotel', 'resort_hotel', 'motel', 'hostel', 'bed_and_breakfast', 'guest_house', 'campground', 'cottage', 'farmstay', 'inn', 'extended_stay_hotel'];
 
 export type Kind = 'hotel' | 'restaurant' | 'activity';
+
+// Places you pass through on the way somewhere: shown as part of a journey, not as a place you visited
+export const transportOf = (c: { primary: string; types: string[] }): 'flight' | 'train' | 'boat' | 'bus' | null => {
+  const t = [c.primary, ...c.types];
+  if (t.some((x) => x === 'airport' || x === 'international_airport')) return 'flight';
+  if (t.includes('train_station')) return 'train';
+  if (t.includes('ferry_terminal')) return 'boat';
+  if (t.includes('bus_station')) return 'bus';
+  return null;
+};
+const AIRPORTISH = /airport|aeropuerto|aéroport|aeroporto|flughafen|luchthaven|terminal [0-9a-z]\b/i;
 export const kindOf = (c: { primary: string; types: string[] }): Kind => {
   if (STAY.includes(c.primary) || (!FOOD.includes(c.primary) && c.types.some((t) => STAY.includes(t)))) return 'hotel';
   if (FOOD.includes(c.primary) || c.types.some((t) => FOOD.includes(t) || t.endsWith('_restaurant'))) return 'restaurant';
@@ -127,6 +139,12 @@ export async function matchStop(s: Stop, lookups: { n: number }): Promise<{ plac
   const hours = s.start && s.end ? (ms(s.end) - ms(s.start)) / 3600000 : 0;
   // Where you slept: a long stop over the night (or a very long one)
   const overnight = (night && hours >= 4) || hours >= 7 || (night && !s.end);
+  // Inside an airport the nearest places are its shops and gates: name the airport itself
+  if (!overnight && all.some((c) => transportOf(c) === 'flight' || (kindOf(c) !== 'hotel' && AIRPORTISH.test(`${c.name} ${c.address}`)))) {
+    lookups.n++;
+    const port = ((await nearby(s.lat, s.lng, 5000, ['airport'])) || [])[0];
+    if (port) return { place: port, options: [port, ...options.filter((c) => c.id !== port.id)].slice(0, 6), areaCity: port.city || area?.city || '', areaCountry: port.country || area?.country || '' };
+  }
   if (overnight) {
     let stay = options.find((c) => kindOf(c) === 'hotel');
     if (!stay) {
@@ -192,8 +210,13 @@ export type Visit = {
   kind?: Kind; review?: string; rating?: number;
 };
 
+/** A journey between places: a flight, a drive, a train… `at` is when you arrived (local time). */
+export type Leg = { mode: TravelMode; from: string; to: string; operator: string; flightNumber: string; details: string; at: string };
+
 /** Turns visits (a stop and the place it was) into cities and days in the import format. */
-export function assembleTrip(visits: Visit[], warnings: string[] = [], times: (string | null)[] = visits.flatMap((v) => [v.stop.start, v.stop.end])): ImportedTrip {
+export function assembleTrip(visits: Visit[], warnings: string[] = [], times: (string | null)[] = visits.flatMap((v) => [v.stop.start, v.stop.end]), legs: Leg[] = []): ImportedTrip {
+  // Airports and stations are part of getting somewhere, not places you visited
+  visits = visits.filter((v) => !(v.place && !v.kind && transportOf(v.place)));
   // Fill a missing city from the visit before (or after) it
   visits.forEach((v, i) => {
     if (!v.city) {
@@ -215,6 +238,7 @@ export function assembleTrip(visits: Visit[], warnings: string[] = [], times: (s
     } else groups.push({ visits: [v], lat: v.stop.lat, lng: v.stop.lng });
   }
   const cities: (ImportedCity & { firstDay: string; lastDay: string; seen: Set<string> })[] = [];
+  const cityOf = new Map<Visit, (typeof cities)[number]>();
   let unnamed = 0;
   for (const g of groups) {
     const stay = g.visits.find((v) => v.place && (v.kind || kindOf(v.place)) === 'hotel' && v.city);
@@ -229,6 +253,7 @@ export function assembleTrip(visits: Visit[], warnings: string[] = [], times: (s
     const target = prev && prev.name === c.name ? prev : c;
     if (target === prev) { if (c.lastDay > prev.lastDay) prev.lastDay = c.lastDay; } else cities.push(c);
     for (const v of g.visits) {
+      cityOf.set(v, target);
       if (!v.place) { unnamed++; continue; }
       if (target.seen.has(v.place.id)) continue;
       target.seen.add(v.place.id);
@@ -245,6 +270,25 @@ export function assembleTrip(visits: Visit[], warnings: string[] = [], times: (s
     c.numberOfDays = c.firstDay && c.lastDay ? Math.max(1, daysBetween(c.firstDay, c.lastDay) + 1) : Math.max(1, c.days.length);
     c.days.sort((a, b) => a.dayNumber - b.dayNumber);
   }
+  // How you got there: flights to and from the trip, and how you reached each city
+  const outbound: FlightLeg[] = [], back: FlightLeg[] = [];
+  const arrivals = new Map<(typeof cities)[number], Leg[]>();
+  for (const l of [...legs].sort((a, b) => a.at.localeCompare(b.at))) {
+    const i = visits.findIndex((v) => (v.stop.start || '') >= l.at);
+    const flight: FlightLeg = { from: l.from, to: l.to, airline: l.operator, flightNumber: l.flightNumber };
+    if (i < 0) { if (l.mode === 'flight') back.push(flight); continue; }
+    const city = cityOf.get(visits[i]);
+    if (i === 0 && l.mode === 'flight') { outbound.push(flight); continue; }
+    if (!city || (i > 0 && cityOf.get(visits[i - 1]) === city)) continue; // a trip out and back within the same place
+    arrivals.set(city, [...(arrivals.get(city) || []), l]);
+  }
+  for (const [city, ls] of arrivals) {
+    const main = ls.find((l) => l.mode === 'flight') || ls[ls.length - 1];
+    const notes = ls.map((l) => [ls.length > 1 ? `${l.from} → ${l.to}` : '', l.flightNumber, l.details].filter(Boolean).join(' · ')).filter(Boolean);
+    const arrival: Arrival = { mode: main.mode, from: ls[0].from, operator: Array.from(new Set(ls.map((l) => l.operator).filter(Boolean))).join(', '), details: notes.join('\n') };
+    (city as ImportedCity).arrival = arrival;
+  }
+
   if (unnamed) warnings.push(`${unnamed} ${unnamed === 1 ? 'spot' : 'spots'} had no named place nearby (a road or open countryside), so ${unnamed === 1 ? 'it was' : 'they were'} left out.`);
   warnings.push('Places are best guesses from where each photo was taken. Check each one, remove anything private, and add your thoughts.');
 
@@ -261,5 +305,6 @@ export function assembleTrip(visits: Visit[], warnings: string[] = [], times: (s
       warnings,
       rowCount: times.length,
       source: 'file',
+      ...(outbound.length || back.length ? { travelInfo: { outbound, return: back } } : {}),
   };
 }

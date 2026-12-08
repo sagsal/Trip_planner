@@ -80,13 +80,13 @@ const FIELDS = ['places.id', 'places.displayName', 'places.types', 'places.prima
   'places.shortFormattedAddress', 'places.googleMapsUri', 'places.photos'].join(',');
 
 /** Places near a point, nearest first; null if Google refused the request (e.g. an unknown place type). */
-async function nearby(lat: number, lng: number, radius: number, includedTypes?: string[]): Promise<Candidate[] | null> {
+async function nearby(lat: number, lng: number, radius: number, includedTypes?: string[], primaryOnly = false): Promise<Candidate[] | null> {
   const body: any = {
     maxResultCount: 10,
     rankPreference: 'DISTANCE',
     locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius } },
   };
-  if (includedTypes) body.includedTypes = includedTypes;
+  if (includedTypes) body[primaryOnly ? 'includedPrimaryTypes' : 'includedTypes'] = includedTypes;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 12000);
   try {
@@ -142,7 +142,9 @@ export async function matchStop(s: Stop, lookups: { n: number }): Promise<{ plac
   // Inside an airport the nearest places are its shops and gates: name the airport itself
   if (!overnight && all.some((c) => transportOf(c) === 'flight' || (kindOf(c) !== 'hotel' && AIRPORTISH.test(`${c.name} ${c.address}`)))) {
     lookups.n++;
-    const port = ((await nearby(s.lat, s.lng, 5000, ['airport'])) || [])[0];
+    // Airline desks inside are tagged "airport" too: ask for places whose main type is an airport
+    const ports = (await nearby(s.lat, s.lng, 5000, ['international_airport', 'airport'], true)) || [];
+    const port = ports.find((c) => AIRPORTISH.test(c.name)) || ports[0];
     if (port) return { place: port, options: [port, ...options.filter((c) => c.id !== port.id)].slice(0, 6), areaCity: port.city || area?.city || '', areaCountry: port.country || area?.country || '' };
   }
   if (overnight) {

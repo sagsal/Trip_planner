@@ -38,8 +38,10 @@ jobs:
           [ -z "$missing" ]
       - run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
       - name: App Store Connect key file
+        env:
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          printf '%s' "${{ secrets.ASC_KEY_P8 }}" > /tmp/asc_key.p8
+          printf '%s\n' "$ASC_KEY_P8" > /tmp/asc_key.p8
           echo "EXPO_ASC_API_KEY_PATH=/tmp/asc_key.p8" >> "$GITHUB_ENV"
       - name: Link the Expo project (first time only)
         run: |
@@ -48,8 +50,17 @@ jobs:
             cd .. && git config user.name "github-actions" && git config user.email "github-actions@users.noreply.github.com"
             git add mobile/app.json && git commit -m "Link the mobile app to its Expo project" && git push
           fi
-      - name: Set the App Store app ID
+      - name: Create the signing certificate and profile
+        working-directory: .
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_PATH: /tmp/asc_key.p8
+        run: node .github/mobile/make-credentials.mjs
+      - name: Use those signing files and set the App Store app ID
+        env:
+          ASC_APP_ID: ${{ secrets.ASC_APP_ID }}
         run: |
-          node -e "const f='eas.json';const j=require('./'+f);j.submit.production.ios={ascAppId:'${{ secrets.ASC_APP_ID }}',appleTeamId:process.env.EXPO_APPLE_TEAM_ID};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
+          node -e "const f='eas.json';const j=require('./'+f);j.build.production.credentialsSource='local';j.submit.production.ios={ascAppId:process.env.ASC_APP_ID,appleTeamId:process.env.EXPO_APPLE_TEAM_ID};require('fs').writeFileSync(f,JSON.stringify(j,null,2))"
       - name: Build and send to TestFlight
         run: npx --yes eas-cli@latest build --platform ios --profile production --non-interactive --auto-submit --wait

@@ -1,7 +1,7 @@
 import { api } from './api';
 import { loadTrip, updateTrip, type PlaceOption, type Stop } from './store';
 
-interface Matched { lat: number; lng: number; start: string | null; end: string | null; city: string; country: string; options: PlaceOption[] }
+interface Matched { lat: number; lng: number; start: string | null; end: string | null; city: string; country: string; photos?: number; options: PlaceOption[] }
 
 /** Asks tripshare which places each unmatched stop most likely was (needs a connection). */
 export async function matchStops(): Promise<number> {
@@ -30,12 +30,19 @@ export async function matchStops(): Promise<number> {
   return done;
 }
 
-/** Turns photo locations into stops (already matched to places) and adds them to the trip */
-export async function addPhotoStops(points: { lat: number; lng: number; time: string }[]): Promise<number> {
+export type MatchedStop = Matched;
+
+/** Turns photo locations into stops matched to places (nothing is added yet) */
+export async function fetchPhotoStops(points: { lat: number; lng: number; time: string }[]): Promise<MatchedStop[]> {
   const res = await api<{ stops: Matched[] }>('/api/app/stops', { points });
+  return (res.stops || []).filter((m) => m.options?.length && m.start);
+}
+
+/** Adds chosen photo stops to the trip (skipping places already recorded that day) */
+export function addMatchedStops(stops: MatchedStop[]): number {
   let added = 0;
   updateTrip((t) => {
-    for (const m of res.stops) {
+    for (const m of stops) {
       if (!m.options?.length || !m.start) continue;
       const near = t.stops.find((s) => !s.removed && s.options?.[s.choice || 0]?.id === m.options[0].id && s.start.slice(0, 10) === m.start!.slice(0, 10));
       if (near) continue; // already recorded live

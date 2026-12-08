@@ -74,6 +74,14 @@
         "projectId": "a1909401-afea-421c-b324-dedbb18f0e79"
       }
     },
-    "owner": "tripshareorgs-team"
+    "owner": "tripshareorgs-team",
+    "updates": {
+      "url": "https://u.expo.dev/a1909401-afea-421c-b324-dedbb18f0e79",
+      "checkAutomatically": "ON_LOAD",
+      "fallbackToCacheTimeout": 0
+    },
+    "runtimeVersion": {
+      "policy": "appVersion"
+    }
   }
 }

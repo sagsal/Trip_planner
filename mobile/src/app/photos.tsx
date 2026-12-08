@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { ScrollView, View, Text, Pressable, StyleSheet } from 'react-native';
+import { ScrollView, View, Text, Pressable, StyleSheet, Modal } from 'react-native';
+import DateTimePicker from '@react-native-community/datetimepicker';
 import { router } from 'expo-router';
 import { readTripPhotos } from '../lib/photos';
 import { addPhotoStops } from '../lib/match';
@@ -12,16 +13,39 @@ const startOfDay = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDat
 const addDays = (d: Date, n: number) => new Date(d.getFullYear(), d.getMonth(), d.getDate() + n);
 const label = (d: Date) => d.toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' });
 
-/** A simple date control: tap the arrows to move a day (hold the label for a week) */
-function DateStep({ title, value, onChange }: { title: string; value: Date; onChange: (d: Date) => void }) {
+/** A date field: tap it to pick the day on a calendar */
+function DateField({ title, value, onChange, min, max }: { title: string; value: Date; onChange: (d: Date) => void; min?: Date; max?: Date }) {
+  const [open, setOpen] = useState(false);
+  const [draft, setDraft] = useState(value);
   return (
     <View style={s.dateRow}>
-      <Text style={s.dateTitle}>{title}</Text>
-      <View style={s.stepper}>
-        <Pressable onPress={() => onChange(addDays(value, -1))} onLongPress={() => onChange(addDays(value, -7))} style={s.arrow} accessibilityLabel={`${title} one day earlier`}><Text style={s.arrowText}>‹</Text></Pressable>
+      <Text style={s.dateTitle}>{title.toUpperCase()}</Text>
+      <Pressable
+        onPress={() => { setDraft(value); setOpen(true); }}
+        style={({ pressed }) => [s.dateBox, pressed && { borderColor: C.ink }]}
+        accessibilityRole="button"
+        accessibilityLabel={`${title}: ${label(value)}. Tap to change`}
+      >
         <Text style={s.dateValue}>{label(value)}</Text>
-        <Pressable onPress={() => onChange(addDays(value, 1))} onLongPress={() => onChange(addDays(value, 7))} style={s.arrow} accessibilityLabel={`${title} one day later`}><Text style={s.arrowText}>›</Text></Pressable>
-      </View>
+        <Text style={s.change}>CHANGE</Text>
+      </Pressable>
+      <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
+        <Pressable style={s.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Close calendar" />
+        <View style={s.sheet}>
+          <Text style={s.sheetTitle}>{title}</Text>
+          <DateTimePicker
+            value={draft}
+            mode="date"
+            display="inline"
+            minimumDate={min}
+            maximumDate={max}
+            accentColor={C.teal}
+            themeVariant="light"
+            onChange={(_e, d) => { if (d) setDraft(startOfDay(d)); }}
+          />
+          <Button label="DONE" onPress={() => { onChange(draft); setOpen(false); }} style={{ marginTop: 6 }} />
+        </View>
+      </Modal>
     </View>
   );
 }
@@ -62,8 +86,8 @@ export default function Photos() {
       <Body style={{ marginBottom: 18 }}>
         Choose the dates of your trip. tripshare finds the photos you took and reads when and where each one was taken, then finds the hotels, restaurants and sights. Your photos are not uploaded.
       </Body>
-      <DateStep title="Trip started" value={from} onChange={setFrom} />
-      <DateStep title="Trip ended" value={to} onChange={setTo} />
+      <DateField title="Trip started" value={from} max={today} onChange={(d) => { setFrom(d); if (to < d) setTo(d); }} />
+      <DateField title="Trip ended" value={to} min={from} max={today} onChange={setTo} />
       {!!message && <Note>{message}</Note>}
       {!!progress && <Text style={s.progress}>{progress}</Text>}
       <Button label="BUILD MY TRIP" onPress={go} busy={busy} style={{ marginTop: 8 }} />
@@ -75,9 +99,11 @@ const s = StyleSheet.create({
   wrap: { padding: 22, paddingBottom: 48 },
   dateRow: { marginBottom: 18 },
   dateTitle: { fontFamily: 'Menlo', fontSize: 11, letterSpacing: 1.2, color: C.quiet, marginBottom: 6 },
-  stepper: { flexDirection: 'row', alignItems: 'center', borderWidth: 1, borderColor: C.line, backgroundColor: C.white },
-  arrow: { width: 52, height: 52, alignItems: 'center', justifyContent: 'center' },
-  arrowText: { fontSize: 30, color: C.ink, marginTop: -4 },
-  dateValue: { flex: 1, textAlign: 'center', fontSize: 17, color: C.ink },
+  dateBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 54, paddingHorizontal: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.white },
+  dateValue: { fontSize: 17, color: C.ink },
+  change: { fontFamily: 'Menlo', fontSize: 11, letterSpacing: 1.2, color: C.teal },
+  backdrop: { flex: 1, backgroundColor: 'rgba(19,33,43,0.35)' },
+  sheet: { backgroundColor: C.paper, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 34 },
+  sheetTitle: { fontFamily: 'Georgia', fontSize: 22, color: C.ink, marginBottom: 4 },
   progress: { fontFamily: 'Menlo', fontSize: 12, letterSpacing: 1, color: C.teal, marginBottom: 10 },
 });

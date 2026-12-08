@@ -41,7 +41,15 @@ jobs:
         env:
           ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
         run: |
-          printf '%s\n' "$ASC_KEY_P8" > /tmp/asc_key.p8
+          # Rebuild the key file whatever happened to its line breaks when pasted; report its shape only
+          node -e '
+            const raw = process.env.ASC_KEY_P8 || "";
+            const body = raw.replace(/-----(BEGIN|END)[A-Z ]*-----/g, "").replace(/[^A-Za-z0-9+\/=]/g, "");
+            console.log("Key: had BEGIN line:", /BEGIN/.test(raw), "| had END line:", /END/.test(raw), "| lines:", raw.split(/\r?\n/).length, "| key characters:", body.length);
+            const pem = "-----BEGIN PRIVATE KEY-----\n" + body.match(/.{1,64}/g).join("\n") + "\n-----END PRIVATE KEY-----\n";
+            require("fs").writeFileSync("/tmp/asc_key.p8", pem);
+            try { require("crypto").createPrivateKey(pem); console.log("Key reads correctly"); } catch (e) { console.log("Key still unreadable:", e.message); process.exit(1); }
+          '
           echo "EXPO_ASC_API_KEY_PATH=/tmp/asc_key.p8" >> "$GITHUB_ENV"
       - name: Link the Expo project (first time only)
         run: |

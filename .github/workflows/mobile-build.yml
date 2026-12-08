@@ -50,17 +50,21 @@ jobs:
             console.log("Line lengths:", raw.split(/\r?\n/).map((l) => (/-----/.test(l) ? "[" + l.replace(/[^A-Z -]/g, "?") + "]" : l.length)).join(", "));
             const der = Buffer.from(body, "base64");
             console.log("Decoded bytes:", der.length, "| starts with:", der.subarray(0, 3).toString("hex"), "| non-base64 characters removed:", raw.replace(/-----(BEGIN|END)[A-Z ]*-----/g, "").replace(/[A-Za-z0-9+\/=\s]/g, "").length);
-            const pem = "-----BEGIN PRIVATE KEY-----\n" + body.match(/.{1,64}/g).join("\n") + "\n-----END PRIVATE KEY-----\n";
+            let pem = "-----BEGIN PRIVATE KEY-----\n" + body.match(/.{1,64}/g).join("\n") + "\n-----END PRIVATE KEY-----\n";
             require("fs").writeFileSync("/tmp/asc_key.p8", pem);
-            // Every Apple .p8 key has the same fixed bytes around the secret parts: check those only
-            const fixed = { 0: "308193020100301306072a8648ce3d020106082a8648ce3d030107047930770201010420", 69: "a00a06082a8648ce3d030107a14403420004" };
+            // Every Apple .p8 key has the same fixed bytes around its secret parts. Check them, and put back any
+            // that a copy-and-paste changed (this never touches the secret bytes themselves).
+            const fixed = { 0: "308193020100301306072a8648ce3d020106082a8648ce3d030107047930770201010420", 68: "a00a06082a8648ce3d030107a14403420004" };
             const d = Buffer.from(body, "base64");
             console.log("Decoded bytes:", d.length, "(Apple keys: 150)");
-            for (const [at, hex] of Object.entries(fixed)) {
-              const got = d.subarray(Number(at), Number(at) + hex.length / 2).toString("hex");
-              const bad = [...hex].map((c, i) => (c === got[i] ? "" : Math.floor((Number(at) * 2 + i) / 2))).filter((x) => x !== "");
-              console.log("Fixed part at byte", at, bad.length ? "differs at bytes " + [...new Set(bad)].join(",") + " (about key character " + Math.floor(bad[0] * 4 / 3) + ")" : "matches");
+            let repaired = 0;
+            if (d.length === 150) for (const [at, hex] of Object.entries(fixed)) {
+              const want = Buffer.from(hex, "hex");
+              for (let i = 0; i < want.length; i++) if (d[Number(at) + i] !== want[i]) { d[Number(at) + i] = want[i]; repaired++; }
             }
+            console.log(repaired ? "Restored " + repaired + " standard byte(s) changed in copying" : "Standard parts all correct");
+            pem = "-----BEGIN PRIVATE KEY-----\n" + d.toString("base64").match(/.{1,64}/g).join("\n") + "\n-----END PRIVATE KEY-----\n";
+            require("fs").writeFileSync("/tmp/asc_key.p8", pem);
             try { require("crypto").createPrivateKey(pem); console.log("Key reads correctly"); } catch (e) { console.log("Key still unreadable:", e.message); process.exit(1); }
           '
           echo "EXPO_ASC_API_KEY_PATH=/tmp/asc_key.p8" >> "$GITHUB_ENV"

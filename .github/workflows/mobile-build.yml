@@ -46,6 +46,10 @@ jobs:
             const raw = process.env.ASC_KEY_P8 || "";
             const body = raw.replace(/-----(BEGIN|END)[A-Z ]*-----/g, "").replace(/[^A-Za-z0-9+\/=]/g, "");
             console.log("Key: had BEGIN line:", /BEGIN/.test(raw), "| had END line:", /END/.test(raw), "| lines:", raw.split(/\r?\n/).length, "| key characters:", body.length);
+            // Shape only (lengths and the standard opening bytes), never the key itself
+            console.log("Line lengths:", raw.split(/\r?\n/).map((l) => (/-----/.test(l) ? "[" + l.replace(/[^A-Z -]/g, "?") + "]" : l.length)).join(", "));
+            const der = Buffer.from(body, "base64");
+            console.log("Decoded bytes:", der.length, "| starts with:", der.subarray(0, 3).toString("hex"), "| non-base64 characters removed:", raw.replace(/-----(BEGIN|END)[A-Z ]*-----/g, "").replace(/[A-Za-z0-9+\/=\s]/g, "").length);
             const pem = "-----BEGIN PRIVATE KEY-----\n" + body.match(/.{1,64}/g).join("\n") + "\n-----END PRIVATE KEY-----\n";
             require("fs").writeFileSync("/tmp/asc_key.p8", pem);
             try { require("crypto").createPrivateKey(pem); console.log("Key reads correctly"); } catch (e) { console.log("Key still unreadable:", e.message); process.exit(1); }

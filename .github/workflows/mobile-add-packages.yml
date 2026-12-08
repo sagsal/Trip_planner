@@ -1,0 +1,30 @@
+name: Mobile app add packages
+# Run by hand: adds libraries to the app with versions that match its Expo SDK, and commits package.json + lockfile.
+on:
+  workflow_dispatch:
+    inputs:
+      packages:
+        description: "Packages, space-separated"
+        required: true
+permissions:
+  contents: write
+jobs:
+  add:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund || npm install --no-audit --no-fund
+      - run: npx expo install ${{ inputs.packages }}
+      - name: Commit
+        run: |
+          git config user.name "github-actions"
+          git config user.email "github-actions@users.noreply.github.com"
+          git add package.json package-lock.json app.json
+          git commit -m "Mobile: add ${{ inputs.packages }}" || echo "nothing to commit"
+          git pull --rebase && git push

@@ -24,6 +24,7 @@ jobs:
           const [s0] = await j(await fetch(`${SITE}/api/app/stops`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{"stops":[]}' }));
           console.log('stops without sign-in →', s0, '(should be 401)');
           const stops = [
+            { lat: 9.9986, lng: -84.2041, start: '2026-12-20T15:30:00', end: '2026-12-20T16:20:00' },
             { lat: 10.4706, lng: -84.6440, start: '2026-12-20T21:40:00', end: '2026-12-21T08:10:00' },
             { lat: 10.4434, lng: -84.6713, start: '2026-12-21T09:30:00', end: '2026-12-21T10:40:00' },
             { lat: 10.4678, lng: -84.6427, start: '2026-12-21T12:50:00', end: '2026-12-21T13:45:00' },
@@ -32,16 +33,24 @@ jobs:
           ];
           let [ss, m] = await j(await fetch(`${SITE}/api/app/stops`, { method: 'POST', headers: H, body: JSON.stringify({ stops }) }));
           console.log('stops', ss, m.error || '');
-          for (const s of m.stops || []) console.log(`  ${s.start} ${s.city}: ${s.options.slice(0, 3).map((o) => `${o.name} [${o.kind}]`).join(' / ')}`);
-          const items = (m.stops || []).filter((s) => s.options.length).map((s, i) => ({ lat: s.options[0].lat, lng: s.options[0].lng, start: s.start, end: s.end, kind: s.options[0].kind, review: i === 0 ? 'Test comment' : '', rating: i === 0 ? 5 : 0, city: s.city, country: s.country, place: s.options[0] }));
-          let [bs, b] = await j(await fetch(`${SITE}/api/app/build`, { method: 'POST', headers: H, body: JSON.stringify({ items }) }));
+          for (const s of m.stops || []) console.log(`  ${s.start} ${s.city}: ${s.options.slice(0, 3).map((o) => `${o.name} [${o.kind}${o.transport ? ' ' + o.transport : ''}]`).join(' / ')}`);
+          const items = (m.stops || []).filter((s) => s.options.length && !s.options[0].transport).map((s, i) => ({ lat: s.options[0].lat, lng: s.options[0].lng, start: s.start, end: s.end, kind: s.options[0].kind, review: i === 0 ? 'Test comment' : '', rating: i === 0 ? 5 : 0, city: s.city, country: s.country, place: s.options[0] }));
+          let [bs, b] = await j(await fetch(`${SITE}/api/app/build`, { method: 'POST', headers: H, body: JSON.stringify({ items, legs: [
+            { mode: 'flight', from: 'Toronto Pearson', to: 'Juan Santamaría International Airport', operator: 'Air Canada (AC)', flightNumber: 'AC1846', details: '', at: '2026-12-20T15:30:00' },
+            { mode: 'car', from: 'Juan Santamaría International Airport', to: 'La Fortuna', operator: 'Adobe Rent a Car', flightNumber: '', details: 'About 3 hours, mountain roads', at: '2026-12-20T21:40:00' },
+            { mode: 'car', from: 'La Fortuna', to: 'Quepos', operator: '', flightNumber: '', details: 'Stopped at the crocodile bridge', at: '2026-12-23T21:15:00' },
+            { mode: 'flight', from: 'Juan Santamaría International Airport', to: 'Toronto Pearson', operator: 'Air Canada (AC)', flightNumber: 'AC1847', details: '', at: '2026-12-27T18:00:00' },
+          ] }) }));
           console.log('build', bs, b.error || '', b.trip?.title, b.trip?.startDate, b.trip?.endDate);
           for (const c of b.trip?.cities || []) console.log(`  ${c.name}, ${c.country}: ${c.numberOfDays} days, stays ${c.hotels.map((h) => h.name).join(', ')} | ${c.days.map((d) => `day ${d.dayNumber}: ${[...d.restaurants, ...d.activities].map((p) => p.name).join(', ')}`).join(' | ')}`);
+          for (const c of b.trip?.cities || []) console.log(`  arrival into ${c.name}:`, JSON.stringify(c.arrival || null));
+          console.log('  travelInfo:', JSON.stringify(b.trip?.travelInfo || null));
           const cities = b.trip?.cities || [];
           let [ts, t] = await j(await fetch(`${SITE}/api/trips`, { method: 'POST', headers: H, body: JSON.stringify({
             title: 'App test (draft)', description: '', startDate: b.trip?.startDate, endDate: b.trip?.endDate,
             countries: [...new Set(cities.map((c) => c.country))], cities: cities.map((c) => c.name),
-            citiesData: cities.map((c) => ({ name: c.name, country: c.country, numberOfDays: c.numberOfDays, hotels: c.hotels, days: c.days })),
+            citiesData: cities.map((c) => ({ name: c.name, country: c.country, numberOfDays: c.numberOfDays, hotels: c.hotels, days: c.days, arrival: c.arrival || null })),
+            travelInfo: b.trip?.travelInfo || null,
             userId: login.user?.id, userName: login.user?.name, userEmail: login.user?.email, isDraft: true, coverImageUrl: null,
           }) }));
           console.log('save draft', ts, t.error || (t.trip?.id ? 'trip saved' : ''));

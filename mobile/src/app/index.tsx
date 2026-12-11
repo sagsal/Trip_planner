@@ -69,7 +69,7 @@ export default function Home() {
     const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }).catch(() => null);
     if (!loc) return Alert.alert('Couldn’t find your location', 'Please try again in a moment.');
     setTrip(updateTrip((t) => { t.home = { lat: loc.coords.latitude, lng: loc.coords.longitude }; }));
-    Alert.alert('Home saved', 'Places within about 1 km of here will never be recorded.');
+    Alert.alert('Home saved', 'Places within about 250 m of here (your street) will never be recorded.');
   };
 
   return (

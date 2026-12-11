@@ -2,12 +2,13 @@ import { useEffect } from 'react';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
-import { setUpNotifications } from '../lib/tracker'; // also defines the background recording task
+import { setUpNotifications, refreshRecording } from '../lib/tracker'; // also defines the background recording task
 import { C } from '../lib/theme';
 
 export default function RootLayout() {
   useEffect(() => {
     setUpNotifications();
+    refreshRecording();
     // Tapping a "still here?" notification (or its Add button) opens the place you're at
     const open = (r: Notifications.NotificationResponse | null | undefined) => {
       if (!r || r.notification.request.content.data?.kind !== 'stop') return;

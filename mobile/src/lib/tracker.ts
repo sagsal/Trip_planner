@@ -1,20 +1,24 @@
 import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import * as Notifications from 'expo-notifications';
+import Storage from 'expo-sqlite/kv-store';
 import { loadTrip, saveTrip, updateTrip, localTime, parseLocal, metres, type TripState } from './store';
 
 /*
  * Recording a trip.
  *
- * While you move, the phone reports your position roughly every 100 m (low-power, no constant GPS).
- * Each report pushes back a "still here?" reminder by 15 minutes. When you stop, the reports stop too,
- * so the reminder only goes off once you have really stayed somewhere. When you move on, the place
- * you left becomes a stop if you were there 15 minutes or more. Nothing leaves the phone.
+ * While you move, the phone reports your position every ~20 m (GPS). Each report pushes back a
+ * "still here?" reminder. When you stop, the reports stop too, so the reminder only goes off once you
+ * have really stayed somewhere. When you move on, the place you left becomes a stop if you were there
+ * 5 minutes or more (long enough for a shop or a viewpoint). The spot is the average of the readings
+ * taken there, so one wobbly reading doesn't put you in the shop next door. Nothing leaves the phone.
  */
 export const TASK = 'tripshare-location';
-const DWELL_MIN = 15;
-const SAME_SPOT_M = 150;
-const HOME_M = 1000;
+const DWELL_MIN = 5;      // a stop: stayed at least this long
+const REMIND_MIN = 10;    // the "still here?" notification
+const SAME_SPOT_M = 40;   // plus the reading's own uncertainty
+const HOME_M = 250;
+const MAX_ACCURACY_M = 100;
 const REMINDER_ID = 'tripshare-still-here';
 export const CATEGORY = 'tripshare-stop';
 
@@ -33,6 +37,12 @@ function closeAnchor(t: TripState, leftAt: string) {
     return;
   }
   if (stayed >= DWELL_MIN && !nearHome) {
+    // Stepped out and came back (or the GPS wobbled): still the same stop
+    const last = t.stops[t.stops.length - 1];
+    if (last && !last.removed && last.source === 'live' && metres(last, a) < 60 && minutesBetween(last.end, a.arrived) < 10) {
+      last.end = leftAt;
+      return;
+    }
     t.stops.push({ id: a.id, lat: a.lat, lng: a.lng, start: a.arrived, end: leftAt, source: 'live' });
   }
 }
@@ -44,7 +54,7 @@ async function planReminder(t: TripState, at: { lat: number; lng: number }) {
   if (t.home && metres(t.home, at) < HOME_M) return;
   // Don't ask twice about the same place
   if (t.stops.some((s) => metres(s, at) < SAME_SPOT_M && !s.removed)) return;
-  const fireAt = new Date(Date.now() + DWELL_MIN * 60000);
+  const fireAt = new Date(Date.now() + REMIND_MIN * 60000);
   const h = fireAt.getHours();
   if (h >= 22 || h < 7) return;
   await Notifications.scheduleNotificationAsync({
@@ -55,7 +65,7 @@ async function planReminder(t: TripState, at: { lat: number; lng: number }) {
       data: { kind: 'stop' },
       categoryIdentifier: CATEGORY,
     },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: DWELL_MIN * 60 },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: REMIND_MIN * 60 },
   }).catch(() => {});
 }
 
@@ -66,16 +76,22 @@ export async function handlePositions(locations: Location.LocationObject[]) {
   const sorted = [...locations].sort((a, b) => a.timestamp - b.timestamp);
   let movedAt: { lat: number; lng: number } | null = null;
   for (const loc of sorted) {
-    if (loc.coords.accuracy && loc.coords.accuracy > 250) continue; // too vague to use
+    const acc = loc.coords.accuracy || 50;
+    if (acc > MAX_ACCURACY_M) continue; // too vague to use (often indoors)
     const p = { lat: loc.coords.latitude, lng: loc.coords.longitude };
     const when = localTime(new Date(loc.timestamp));
-    if (t.anchor && metres(t.anchor, p) < SAME_SPOT_M) {
-      t.anchor.lastSeen = when;
+    if (t.anchor && metres(t.anchor, p) < SAME_SPOT_M + acc) {
+      // Still here: fold the reading into the spot, trusting precise readings more
+      const a = t.anchor, w = a.w || 1, wp = 1 / Math.max(5, acc);
+      a.lat = (a.lat * w + p.lat * wp) / (w + wp);
+      a.lng = (a.lng * w + p.lng * wp) / (w + wp);
+      a.w = w + wp;
+      a.lastSeen = when;
       continue;
     }
     // Somewhere new: close the old spot, start a new one
     closeAnchor(t, when);
-    t.anchor = { id: `${loc.timestamp}`, lat: p.lat, lng: p.lng, arrived: when, lastSeen: when };
+    t.anchor = { id: `${loc.timestamp}`, lat: p.lat, lng: p.lng, arrived: when, lastSeen: when, w: 1 / Math.max(5, acc) };
     movedAt = p;
   }
   saveTrip(t);
@@ -88,6 +104,31 @@ TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ 
     await handlePositions(data.locations);
   } catch {}
 });
+
+const OPTIONS: Location.LocationTaskOptions = {
+  accuracy: Location.Accuracy.High,
+  distanceInterval: 20,
+  pausesUpdatesAutomatically: false,
+  activityType: Location.ActivityType.Other,
+  showsBackgroundLocationIndicator: false,
+  foregroundService: {
+    notificationTitle: 'tripshare is recording your trip',
+    notificationBody: 'Noticing the places you stop at. Open the app to pause.',
+  },
+};
+const SETTINGS_VERSION = '2';
+
+/** After an app update: a phone already recording switches to the current settings (no new questions asked) */
+export async function refreshRecording() {
+  try {
+    if (Storage.getItemSync('tripshare-tracker-settings') === SETTINGS_VERSION) return;
+    if (loadTrip().active && (await Location.hasStartedLocationUpdatesAsync(TASK))) {
+      await Location.stopLocationUpdatesAsync(TASK);
+      await Location.startLocationUpdatesAsync(TASK, OPTIONS);
+    }
+    Storage.setItemSync('tripshare-tracker-settings', SETTINGS_VERSION);
+  } catch {}
+}
 
 export type StartResult = 'ok' | 'no-location' | 'no-background';
 
@@ -102,21 +143,10 @@ export async function startRecording(): Promise<StartResult> {
     t.active = true;
     t.startedAt = t.startedAt || localTime();
   });
-  if (!(await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false))) {
-    await Location.startLocationUpdatesAsync(TASK, {
-      accuracy: Location.Accuracy.Balanced,
-      distanceInterval: 100,
-      pausesUpdatesAutomatically: false,
-      activityType: Location.ActivityType.Other,
-      showsBackgroundLocationIndicator: false,
-      foregroundService: {
-        notificationTitle: 'tripshare is recording your trip',
-        notificationBody: 'Noticing the places you stop at. Open the app to pause.',
-      },
-    });
-  }
+  if (await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false)) await Location.stopLocationUpdatesAsync(TASK).catch(() => {});
+  await Location.startLocationUpdatesAsync(TASK, OPTIONS);
   // A first position right away, so the place you start from counts
-  Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced })
+  Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })
     .then((loc) => handlePositions([loc]))
     .catch(() => {});
   return 'ok';

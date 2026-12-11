@@ -155,7 +155,7 @@ export default function Review() {
                     {p.photo ? <Image source={{ uri: `${SITE}${p.photo}` }} style={s.photo} contentFit="cover" /> : <View style={[s.photo, { backgroundColor: C.line }]} />}
                     <View style={{ flex: 1, marginLeft: 12 }}>
                       <Text style={s.name}>{p.name}</Text>
-                      <Text style={s.meta}>{timeLabel(stop.start)}{p.city ? ` · ${p.city}` : ''}</Text>
+                      <Text style={s.meta}>{timeLabel(stop.start)}{stop.end && stop.end !== stop.start ? `–${timeLabel(stop.end)}` : ""}{p.city ? ` · ${p.city}` : ''}</Text>
                       <Pressable onPress={() => change(stop.id, (x) => { x.removed = !x.removed; })} hitSlop={8}>
                         <Text style={[s.toggle, { color: out ? C.teal : C.red }]}>{out ? 'ADD BACK' : 'REMOVE'}</Text>
                       </Pressable>

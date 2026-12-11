@@ -42,7 +42,7 @@ export interface Stop {
 }
 
 /** Where you are right now, while recording (not yet a stop) */
-export interface Anchor { id: string; lat: number; lng: number; arrived: string; lastSeen: string }
+export interface Anchor { id: string; lat: number; lng: number; arrived: string; lastSeen: string; /** weight of the readings averaged into lat/lng */ w?: number }
 
 export interface TripState {
   active: boolean;

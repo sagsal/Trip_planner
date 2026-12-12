@@ -5,7 +5,7 @@ import * as Location from 'expo-location';
 import * as WebBrowser from 'expo-web-browser';
 import { getMember, signOut, type Member } from '../lib/api';
 import { loadTrip, updateTrip, resetTrip, parseLocal, type TripState } from '../lib/store';
-import { startRecording, pauseRecording, isRecording } from '../lib/tracker';
+import { startRecording, pauseRecording, isRecording, clearLog } from '../lib/tracker';
 import { C, SITE } from '../lib/theme';
 import { Button, Card, H1, Body, Kicker, Note } from '../components/ui';
 
@@ -58,9 +58,9 @@ export default function Home() {
   };
 
   const newTrip = () =>
-    Alert.alert('Start a new trip?', 'This clears the places recorded on this phone. Trips you saved to tripshare are not affected.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Start new', style: 'destructive', onPress: async () => { await pauseRecording(); setTrip(resetTrip()); setRecording(false); } },
+    Alert.alert('Delete this trip?', 'Recording stops and every place recorded on this phone is deleted, along with its log. Trips you already saved to tripshare are not affected.', [
+      { text: 'Keep it', style: 'cancel' },
+      { text: 'Delete', style: 'destructive', onPress: async () => { await pauseRecording(); setTrip(resetTrip()); clearLog(); setRecording(false); } },
     ]);
 
   const setHome = async () => {
@@ -93,16 +93,17 @@ export default function Home() {
           <Text style={[s.quiet, { marginTop: 6 }]}>For quick stops (a viewpoint, a shop). Places where you stay 5 minutes or more are picked up on their own.</Text>
           <Button kind="outline" label="REVIEW MY PLACES" onPress={() => router.push('/review')} style={{ marginTop: 14 }} />
           <Button kind="outline" label="PAUSE RECORDING" onPress={pause} busy={busy} style={{ marginTop: 10 }} />
+          <Button kind="link" label="CANCEL AND DELETE THIS TRIP" onPress={newTrip} />
         </Card>
       ) : (
         <>
           <Button label={kept.length ? 'CONTINUE RECORDING' : 'START MY TRIP'} onPress={start} busy={busy} />
-          {kept.length > 0 && (
+          {trip.stops.length > 0 && (
             <Card style={{ marginTop: 14 }}>
               <Text style={s.big}>{kept.length} {kept.length === 1 ? 'place' : 'places'} recorded</Text>
               <Text style={s.quiet}>Paused. Review them and publish when you’re ready.</Text>
               <Button label="REVIEW AND PUBLISH" onPress={() => router.push('/review')} style={{ marginTop: 14 }} />
-              <Button kind="link" label="START A NEW TRIP INSTEAD" onPress={newTrip} />
+              <Button kind="link" label="DELETE THESE PLACES AND START OVER" onPress={newTrip} />
             </Card>
           )}
         </>

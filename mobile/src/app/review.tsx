@@ -156,9 +156,16 @@ export default function Review() {
                     <View style={{ flex: 1, marginLeft: 12 }}>
                       <Text style={s.name}>{p.name}</Text>
                       <Text style={s.meta}>{timeLabel(stop.start)}{stop.end && stop.end !== stop.start ? `–${timeLabel(stop.end)}` : ""}{p.city ? ` · ${p.city}` : ''}</Text>
-                      <Pressable onPress={() => change(stop.id, (x) => { x.removed = !x.removed; })} hitSlop={8}>
-                        <Text style={[s.toggle, { color: out ? C.teal : C.red }]}>{out ? 'ADD BACK' : 'REMOVE'}</Text>
-                      </Pressable>
+                      <View style={{ flexDirection: 'row', gap: 22 }}>
+                        <Pressable onPress={() => change(stop.id, (x) => { x.removed = !x.removed; })} hitSlop={8}>
+                          <Text style={[s.toggle, { color: out ? C.teal : C.red }]}>{out ? 'ADD BACK' : 'REMOVE'}</Text>
+                        </Pressable>
+                        {out && (
+                          <Pressable onPress={() => setTrip(updateTrip((t) => { t.stops = t.stops.filter((x) => x.id !== stop.id); }))} hitSlop={8}>
+                            <Text style={[s.toggle, { color: C.red }]}>DELETE FOR GOOD</Text>
+                          </Pressable>
+                        )}
+                      </View>
                     </View>
                   </View>
                   {!out && (

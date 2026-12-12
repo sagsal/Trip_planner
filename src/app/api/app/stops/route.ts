@@ -25,6 +25,7 @@ export async function POST(request: NextRequest) {
   const body = await request.json().catch(() => ({}));
 
   let stops: Stop[] = [];
+  const live = !Array.isArray(body?.points); // stops recorded as you went, not photos
   if (Array.isArray(body?.points)) {
     const points: Point[] = body.points.slice(0, 5000)
       .map((p: any) => ({ lat: Number(p?.lat), lng: Number(p?.lng), time: time(p?.time) }))
@@ -45,7 +46,7 @@ export async function POST(request: NextRequest) {
   const lookups = { n: 0 };
   const out: any[] = [];
   for (let i = 0; i < stops.length; i += 5) {
-    const batch = await Promise.all(stops.slice(i, i + 5).map((s) => matchStop(s, lookups)));
+    const batch = await Promise.all(stops.slice(i, i + 5).map((s) => matchStop(s, lookups, { live })));
     batch.forEach((m, j) => {
       const s = stops[i + j];
       out.push({

@@ -128,7 +128,7 @@ async function nearby(lat: number, lng: number, radius: number, includedTypes?: 
 const useful = (c: Candidate) => !c.types.every((t) => GENERIC.has(t) || t === 'point_of_interest' || t === 'establishment') && !GENERIC.has(c.primary);
 
 /** The place a stop most likely was: the nearest named place, preferring a hotel for overnight stops. */
-export async function matchStop(s: Stop, lookups: { n: number }): Promise<{ place: Candidate | null; options: Candidate[]; areaCity: string; areaCountry: string }> {
+export async function matchStop(s: Stop, lookups: { n: number }, opts: { live?: boolean } = {}): Promise<{ place: Candidate | null; options: Candidate[]; areaCity: string; areaCountry: string }> {
   const radius = Math.min(150, Math.max(60, s.spread + 40));
   lookups.n++;
   const all = (await nearby(s.lat, s.lng, radius)) || [];
@@ -162,8 +162,10 @@ export async function matchStop(s: Stop, lookups: { n: number }): Promise<{ plac
   if (!options.length) {
     // Out in nature (a volcano, beach or park): look wider for a park or attraction
     lookups.n++;
-    let wide = await nearby(s.lat, s.lng, 3000, ['tourist_attraction', 'park', 'national_park', 'hiking_area', 'beach']);
-    if (wide === null) { lookups.n++; wide = await nearby(s.lat, s.lng, 3000, ['tourist_attraction', 'park', 'national_park']); }
+    // (photos can be taken from far off, e.g. of a volcano; a place you stood at, recorded live, is close by)
+    const far = opts.live ? 400 : 3000;
+    let wide = await nearby(s.lat, s.lng, far, ['tourist_attraction', 'park', 'national_park', 'hiking_area', 'beach']);
+    if (wide === null) { lookups.n++; wide = await nearby(s.lat, s.lng, far, ['tourist_attraction', 'park', 'national_park']); }
     options = (wide || []).filter(useful);
   }
   let place = options[0] || null;

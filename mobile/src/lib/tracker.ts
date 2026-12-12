@@ -120,7 +120,9 @@ export async function handlePositions(locations: Location.LocationObject[]) {
     const acc = loc.coords.accuracy || 50;
     if (acc > MAX_ACCURACY_M) { vague++; continue; } // too vague to use (often indoors)
     const p = { lat: loc.coords.latitude, lng: loc.coords.longitude };
-    if (t.anchor && metres(t.anchor, p) < SAME_SPOT_M + acc) {
+    const moving = (loc.coords.speed ?? 0) > 1.2; // walking on (about 4 km/h) or faster
+    const origin = t.anchor ? { lat: t.anchor.lat0 ?? t.anchor.lat, lng: t.anchor.lng0 ?? t.anchor.lng } : null;
+    if (t.anchor && origin && !moving && metres(origin, p) < SAME_SPOT_M + Math.min(acc, 60)) {
       // Still here: fold the reading into the spot, trusting precise readings more
       const a = t.anchor, w = a.w || 1, wp = 1 / Math.max(5, acc);
       a.lat = (a.lat * w + p.lat * wp) / (w + wp);
@@ -131,7 +133,7 @@ export async function handlePositions(locations: Location.LocationObject[]) {
     }
     // Somewhere new: close the old spot, start a new one
     closeAnchor(t, when);
-    t.anchor = { id: `${loc.timestamp}`, lat: p.lat, lng: p.lng, arrived: when, lastSeen: when, w: 1 / Math.max(5, acc) };
+    t.anchor = { id: `${loc.timestamp}`, lat: p.lat, lng: p.lng, lat0: p.lat, lng0: p.lng, arrived: when, lastSeen: when, w: 1 / Math.max(5, acc) };
     movedAt = p;
   }
   if (vague >= 3) log(`${vague} rough readings skipped (often indoors)`);

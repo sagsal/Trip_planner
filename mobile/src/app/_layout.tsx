@@ -38,6 +38,7 @@ export default function RootLayout() {
         <Stack.Screen name="login" options={{ title: 'Sign in', headerBackVisible: false }} />
         <Stack.Screen name="review" options={{ title: 'Your trip' }} />
         <Stack.Screen name="photos" options={{ title: 'From your photos' }} />
+        <Stack.Screen name="log" options={{ title: 'What the app noticed' }} />
         <Stack.Screen name="here" options={{ title: 'Where you are', presentation: 'modal' }} />
       </Stack>
     </>

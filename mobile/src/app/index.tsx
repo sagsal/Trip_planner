@@ -89,7 +89,9 @@ export default function Home() {
         <Card>
           <Text style={s.big}>{kept.length} {kept.length === 1 ? 'place' : 'places'} so far</Text>
           <Text style={s.quiet}>Recording since {trip.startedAt ? nice(trip.startedAt) : 'today'}</Text>
-          <Button label="REVIEW MY PLACES" onPress={() => router.push('/review')} style={{ marginTop: 14 }} />
+          <Button label="I’M HERE — ADD THIS PLACE" onPress={() => router.push({ pathname: '/here', params: { now: '1' } })} style={{ marginTop: 14 }} />
+          <Text style={[s.quiet, { marginTop: 6 }]}>For quick stops (a viewpoint, a shop). Places where you stay 5 minutes or more are picked up on their own.</Text>
+          <Button kind="outline" label="REVIEW MY PLACES" onPress={() => router.push('/review')} style={{ marginTop: 14 }} />
           <Button kind="outline" label="PAUSE RECORDING" onPress={pause} busy={busy} style={{ marginTop: 10 }} />
         </Card>
       ) : (
@@ -109,7 +111,7 @@ export default function Home() {
       <View style={s.row}>
         <View style={{ flex: 1, paddingRight: 12 }}>
           <Text style={s.rowTitle}>Notify me at each stop</Text>
-          <Text style={s.quiet}>After 15 minutes somewhere, a notification lets you add it. Off: everything waits for you to review later.</Text>
+          <Text style={s.quiet}>After 10 minutes somewhere, a notification lets you add it. Off: everything waits for you to review later.</Text>
         </View>
         <Switch value={trip.notify} onValueChange={(v) => setTrip(updateTrip((t) => { t.notify = v; }))} trackColor={{ true: C.teal, false: C.line }} />
       </View>
@@ -125,6 +127,7 @@ export default function Home() {
         <Text style={[s.quiet, { marginBottom: 6 }]}>
           {trip.home ? 'Places near your home are never recorded.' : 'Set your home so places near it are never recorded.'} Your locations stay on this phone until you publish.
         </Text>
+        <Button kind="link" label="WHAT THE APP NOTICED (RECORDING LOG)" onPress={() => router.push('/log')} />
         <Button kind="link" label={trip.home ? 'UPDATE HOME TO WHERE I AM NOW' : 'SET HOME TO WHERE I AM NOW'} onPress={setHome} />
       </Card>
 

@@ -14,6 +14,7 @@ import { loadTrip, saveTrip, updateTrip, localTime, parseLocal, metres, type Tri
  * taken there, so one wobbly reading doesn't put you in the shop next door. Nothing leaves the phone.
  */
 export const TASK = 'tripshare-location';
+export const GEO_TASK = 'tripshare-moved-on';
 const DWELL_MIN = 5;      // a stop: stayed at least this long
 const REMIND_MIN = 10;    // the "still here?" notification
 const SAME_SPOT_M = 40;   // plus the reading's own uncertainty
@@ -23,6 +24,27 @@ const REMINDER_ID = 'tripshare-still-here';
 export const CATEGORY = 'tripshare-stop';
 
 const minutesBetween = (a: string, b: string) => (parseLocal(b).getTime() - parseLocal(a).getTime()) / 60000;
+const hm = (t: string) => parseLocal(t).toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
+/* ---------------- What the app noticed (kept on the phone, to see why a place was or wasn't picked up) ---------------- */
+const LOG_KEY = 'tripshare-log';
+export interface LogLine { t: string; m: string }
+export function readLog(): LogLine[] {
+  try { return JSON.parse(Storage.getItemSync(LOG_KEY) || '[]'); } catch { return []; }
+}
+export function log(m: string, t = localTime()) {
+  try {
+    const lines = readLog();
+    lines.push({ t, m });
+    Storage.setItemSync(LOG_KEY, JSON.stringify(lines.slice(-400)));
+  } catch {}
+}
+export function clearLog() { try { Storage.setItemSync(LOG_KEY, '[]'); } catch {} }
+
+/** iOS stops location updates when the app is swiped away; leaving a small fence around where you are wakes it when you move on */
+async function fenceHere(at: { lat: number; lng: number }) {
+  await Location.startGeofencingAsync(GEO_TASK, [{ identifier: 'here', latitude: at.lat, longitude: at.lng, radius: 120, notifyOnEnter: false, notifyOnExit: true }]).catch(() => {});
+}
 
 /** Closes the current spot: keeps it as a stop if you stayed long enough (and it isn't home) */
 function closeAnchor(t: TripState, leftAt: string) {
@@ -32,19 +54,31 @@ function closeAnchor(t: TripState, leftAt: string) {
   const stayed = minutesBetween(a.arrived, leftAt);
   const nearHome = t.home && metres(t.home, a) < HOME_M;
   const existing = t.stops.find((s) => s.id === a.id);
+  const span = `${hm(a.arrived)}–${hm(leftAt)} (${Math.round(stayed)} min)`;
   if (existing) {
     existing.end = leftAt; // added from a notification while you were there
+    log(`Spot ${span}: you added it ✓`, leftAt);
     return;
   }
-  if (stayed >= DWELL_MIN && !nearHome) {
-    // Stepped out and came back (or the GPS wobbled): still the same stop
-    const last = t.stops[t.stops.length - 1];
-    if (last && !last.removed && last.source === 'live' && metres(last, a) < 60 && minutesBetween(last.end, a.arrived) < 10) {
-      last.end = leftAt;
-      return;
-    }
-    t.stops.push({ id: a.id, lat: a.lat, lng: a.lng, start: a.arrived, end: leftAt, source: 'live' });
+  // You tapped "I'm here" while at this spot: that stop covers your whole visit
+  const tapped = t.stops.find((x) => x.added && x.source === 'live' && metres(x, a) < 80 && x.start >= a.arrived && x.start <= leftAt);
+  if (tapped) {
+    tapped.start = a.arrived < tapped.start ? a.arrived : tapped.start;
+    tapped.end = leftAt;
+    log(`Spot ${span}: the place you added ✓`, leftAt);
+    return;
   }
+  if (nearHome) { if (stayed >= 2) log(`Spot ${span}: near home, not recorded`, leftAt); return; }
+  if (stayed < DWELL_MIN) { if (stayed >= 1) log(`Spot ${span}: too short to count (${DWELL_MIN} min needed)`, leftAt); return; }
+  // Stepped out and came back (or the GPS wobbled): still the same stop
+  const last = t.stops[t.stops.length - 1];
+  if (last && !last.removed && last.source === 'live' && metres(last, a) < 60 && minutesBetween(last.end, a.arrived) < 10) {
+    last.end = leftAt;
+    log(`Spot ${span}: same place as the stop before, joined to it ✓`, leftAt);
+    return;
+  }
+  t.stops.push({ id: a.id, lat: a.lat, lng: a.lng, start: a.arrived, end: leftAt, source: 'live' });
+  log(`Spot ${span}: kept as a stop ✓`, leftAt);
 }
 
 /** Plans the "still here?" reminder for 15 minutes from now (quietly skipped at night or near home) */
@@ -75,11 +109,17 @@ export async function handlePositions(locations: Location.LocationObject[]) {
   if (!t.active || !locations.length) return;
   const sorted = [...locations].sort((a, b) => a.timestamp - b.timestamp);
   let movedAt: { lat: number; lng: number } | null = null;
+  let vague = 0;
   for (const loc of sorted) {
-    const acc = loc.coords.accuracy || 50;
-    if (acc > MAX_ACCURACY_M) continue; // too vague to use (often indoors)
-    const p = { lat: loc.coords.latitude, lng: loc.coords.longitude };
     const when = localTime(new Date(loc.timestamp));
+    if (t.lastReading && when < t.lastReading) continue; // already seen
+    if (t.lastReading && minutesBetween(t.lastReading, when) >= 10 && !(t.anchor && metres(t.anchor, { lat: loc.coords.latitude, lng: loc.coords.longitude }) < SAME_SPOT_M + 100)) {
+      log(`No location from the phone ${hm(t.lastReading)}–${hm(when)}, and you had moved`, when);
+    }
+    t.lastReading = when;
+    const acc = loc.coords.accuracy || 50;
+    if (acc > MAX_ACCURACY_M) { vague++; continue; } // too vague to use (often indoors)
+    const p = { lat: loc.coords.latitude, lng: loc.coords.longitude };
     if (t.anchor && metres(t.anchor, p) < SAME_SPOT_M + acc) {
       // Still here: fold the reading into the spot, trusting precise readings more
       const a = t.anchor, w = a.w || 1, wp = 1 / Math.max(5, acc);
@@ -94,9 +134,27 @@ export async function handlePositions(locations: Location.LocationObject[]) {
     t.anchor = { id: `${loc.timestamp}`, lat: p.lat, lng: p.lng, arrived: when, lastSeen: when, w: 1 / Math.max(5, acc) };
     movedAt = p;
   }
+  if (vague >= 3) log(`${vague} rough readings skipped (often indoors)`);
   saveTrip(t);
-  if (movedAt) await planReminder(t, movedAt);
+  if (movedAt) {
+    await fenceHere(movedAt);
+    await planReminder(t, movedAt);
+  }
 }
+
+/** Woken by the fence: you've left the spot. Make sure recording is running and note where you are. */
+TaskManager.defineTask<{ eventType: Location.GeofencingEventType }>(GEO_TASK, async ({ data, error }) => {
+  if (error || data?.eventType !== Location.GeofencingEventType.Exit) return;
+  try {
+    if (!loadTrip().active) return;
+    if (!(await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false))) {
+      log('The app had been closed: woke it up because you moved on');
+      await Location.startLocationUpdatesAsync(TASK, OPTIONS).catch(() => {});
+    }
+    const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null);
+    if (loc) await handlePositions([loc]);
+  } catch {}
+});
 
 TaskManager.defineTask<{ locations: Location.LocationObject[] }>(TASK, async ({ data, error }) => {
   if (error || !data?.locations) return;
@@ -116,11 +174,18 @@ const OPTIONS: Location.LocationTaskOptions = {
     notificationBody: 'Noticing the places you stop at. Open the app to pause.',
   },
 };
-const SETTINGS_VERSION = '2';
+const SETTINGS_VERSION = '3';
 
 /** After an app update: a phone already recording switches to the current settings (no new questions asked) */
 export async function refreshRecording() {
   try {
+    // Recording should be on but isn't (the app was swiped away): switch it back on
+    if (loadTrip().active && !(await Location.hasStartedLocationUpdatesAsync(TASK))) {
+      log('App opened: recording had stopped, switched it back on');
+      await Location.startLocationUpdatesAsync(TASK, OPTIONS);
+      Storage.setItemSync('tripshare-tracker-settings', SETTINGS_VERSION);
+      return;
+    }
     if (Storage.getItemSync('tripshare-tracker-settings') === SETTINGS_VERSION) return;
     if (loadTrip().active && (await Location.hasStartedLocationUpdatesAsync(TASK))) {
       await Location.stopLocationUpdatesAsync(TASK);
@@ -145,6 +210,7 @@ export async function startRecording(): Promise<StartResult> {
   });
   if (await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false)) await Location.stopLocationUpdatesAsync(TASK).catch(() => {});
   await Location.startLocationUpdatesAsync(TASK, OPTIONS);
+  log('Recording started');
   // A first position right away, so the place you start from counts
   Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })
     .then((loc) => handlePositions([loc]))
@@ -158,14 +224,29 @@ export async function pauseRecording() {
     await Location.stopLocationUpdatesAsync(TASK).catch(() => {});
   }
   await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => {});
+  if (await Location.hasStartedGeofencingAsync(GEO_TASK).catch(() => false)) await Location.stopGeofencingAsync(GEO_TASK).catch(() => {});
   updateTrip((t) => {
     closeAnchor(t, localTime());
     t.active = false;
   });
+  log('Recording paused');
 }
 
 export async function isRecording() {
   return Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false);
+}
+
+/** "I'm here, add it": for quick stops (a viewpoint, a shop) — the spot you're at becomes a stop now */
+export async function addWhereIAm(): Promise<string | null> {
+  const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null);
+  if (!loc) return null;
+  const now = localTime();
+  const id = `${loc.timestamp}-here`;
+  updateTrip((t) => {
+    t.stops.push({ id, lat: loc.coords.latitude, lng: loc.coords.longitude, start: now, end: now, source: 'live', added: true });
+  });
+  log('You added where you were ✓', now);
+  return id;
 }
 
 /** "Add" from a notification: the spot you're at becomes a stop straight away */

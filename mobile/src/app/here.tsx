@@ -4,26 +4,38 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { Image } from 'expo-image';
 import { api, ApiError } from '../lib/api';
 import { loadTrip, updateTrip, localTime, type PlaceOption } from '../lib/store';
-import { addCurrentSpot } from '../lib/tracker';
+import { addCurrentSpot, addWhereIAm } from '../lib/tracker';
 import { C, SITE } from '../lib/theme';
 import { Button, Body, Note } from '../components/ui';
 
 /** Opened from a "still here?" notification: shows the likely places where you are now */
 export default function Here() {
-  const { add } = useLocalSearchParams<{ add?: string }>();
+  const { add, now } = useLocalSearchParams<{ add?: string; now?: string }>();
   const [options, setOptions] = useState<PlaceOption[] | null>(null);
   const [message, setMessage] = useState('');
   const [stopId, setStopId] = useState<string | null>(null);
 
-  useEffect(() => {
-    const t = loadTrip();
-    const a = t.anchor;
-    if (!a) {
-      setMessage('You seem to have moved on. Anything you stopped at is in your trip to review.');
-      setOptions([]);
-      return;
+  useEffect(() => { (async () => {
+    let a: { lat: number; lng: number; arrived: string } | null = loadTrip().anchor;
+    let id: string | null = null;
+    if (now === '1') {
+      // "I'm here": a fresh reading of exactly where you are
+      id = await addWhereIAm();
+      const st = id ? loadTrip().stops.find((x) => x.id === id) : null;
+      a = st ? { lat: st.lat, lng: st.lng, arrived: st.start } : null;
+      if (!a) {
+        setMessage('Couldn’t get your location just now. Step outside or wait a moment, then try again.');
+        setOptions([]);
+        return;
+      }
+    } else {
+      if (!a) {
+        setMessage('You seem to have moved on. Anything you stopped at is in your trip to review.');
+        setOptions([]);
+        return;
+      }
+      id = addCurrentSpot();
     }
-    const id = addCurrentSpot();
     setStopId(id);
     api<{ stops: { options: PlaceOption[]; city: string; country: string }[] }>('/api/app/stops', {
       stops: [{ lat: a.lat, lng: a.lng, start: a.arrived, end: localTime() }],
@@ -38,7 +50,7 @@ export default function Here() {
         setMessage('No connection right now. This stop is saved, and you can pick the place when you review your trip.');
         setOptions([]);
       });
-  }, []);
+  })(); }, []);
 
   const pick = (i: number) => {
     if (stopId) updateTrip((x) => { const s = x.stops.find((y) => y.id === stopId); if (s) { s.choice = i; s.removed = false; } });
@@ -51,7 +63,7 @@ export default function Here() {
 
   return (
     <ScrollView contentContainerStyle={s.wrap}>
-      <Body style={{ marginBottom: 14 }}>{add === '1' ? 'Added. Which of these is it?' : 'Where are you? Tap the place to add it to your trip.'}</Body>
+      <Body style={{ marginBottom: 14 }}>{add === '1' || now === '1' ? 'Added. Which of these is it?' : 'Where are you? Tap the place to add it to your trip.'}</Body>
       {!!message && <Note>{message}</Note>}
       {options === null && <Text style={s.quiet}>Looking around you…</Text>}
       {options?.map((o, i) => (

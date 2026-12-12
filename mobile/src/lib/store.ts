@@ -55,6 +55,8 @@ export interface TripState {
   title?: string;
   /** What you changed about each journey between places (keyed by the two stops it joins) */
   legs?: Record<string, LegEdit>;
+  /** When the phone last gave a position (to notice gaps in recording) */
+  lastReading?: string;
 }
 
 export type TravelMode = 'flight' | 'car' | 'boat' | 'train' | 'bus';

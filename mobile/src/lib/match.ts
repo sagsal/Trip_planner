@@ -6,7 +6,7 @@ interface Matched { lat: number; lng: number; start: string | null; end: string 
 /** Asks tripshare which places each unmatched stop most likely was (needs a connection). */
 export async function matchStops(): Promise<number> {
   const todo = loadTrip().stops.filter((s) => !s.options && !s.removed);
-  if (!todo.length) return 0;
+  if (!todo.length) { updateTrip(joinWalks); return 0; }
   let done = 0;
   for (let i = 0; i < todo.length; i += 20) {
     const batch = todo.slice(i, i + 20);
@@ -27,7 +27,35 @@ export async function matchStops(): Promise<number> {
     });
     done += batch.length;
   }
+  updateTrip(joinWalks);
   return done;
+}
+
+const gapMinutes = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 60000;
+
+/**
+ * A walk through a park makes several stops along the way. When stops one after another share
+ * the same park (as their pick, or among their nearby places), they become one visit to that park.
+ */
+export function joinWalks(t: { stops: Stop[] }) {
+  const live = t.stops.filter((s) => s.source === 'live' && !s.removed && s.options?.length).sort((a, b) => a.start.localeCompare(b.start));
+  const gone = new Set<string>();
+  for (let i = 0; i < live.length; i++) {
+    const a = live[i];
+    if (gone.has(a.id)) continue;
+    for (let j = i + 1; j < live.length; j++) {
+      const b = live[j];
+      if (gapMinutes(a.end, b.start) > 20) break;
+      const pa = a.options![a.choice || 0], pb = b.options![b.choice || 0];
+      const park = pa?.outdoor && b.options!.some((o) => o.id === pa.id) ? pa : pb?.outdoor && a.options!.some((o) => o.id === pb.id) ? pb : null;
+      if (!park) break;
+      a.choice = a.options!.findIndex((o) => o.id === park.id);
+      if (b.end > a.end) a.end = b.end;
+      if (b.review && !a.review) a.review = b.review;
+      gone.add(b.id);
+    }
+  }
+  if (gone.size) t.stops = t.stops.filter((s) => !gone.has(s.id));
 }
 
 export type MatchedStop = Matched;

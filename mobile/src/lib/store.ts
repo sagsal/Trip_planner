@@ -14,6 +14,8 @@ export interface PlaceOption {
   lng: number;
   /** An airport, station or ferry terminal: part of a journey rather than a place you visited */
   transport?: TravelMode | null;
+  /** A park, trail, garden or beach */
+  outdoor?: boolean;
 }
 export type Kind = 'hotel' | 'restaurant' | 'activity';
 

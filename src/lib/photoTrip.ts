@@ -69,6 +69,9 @@ export const transportOf = (c: { primary: string; types: string[] }): 'flight' |
   if (t.includes('bus_station')) return 'bus';
   return null;
 };
+const OUTDOOR = ['park', 'national_park', 'state_park', 'hiking_area', 'dog_park', 'garden', 'botanical_garden', 'beach', 'nature_preserve'];
+/** A park, trail, garden or beach: a place you can wander around in for a while */
+export const outdoorOf = (c: { primary: string; types: string[] }) => [c.primary, ...c.types].some((t) => OUTDOOR.includes(t));
 const AIRPORTISH = /airport|aeropuerto|aéroport|aeroporto|flughafen|luchthaven|terminal [0-9a-z]\b/i;
 export const kindOf = (c: { primary: string; types: string[] }): Kind => {
   if (STAY.includes(c.primary) || (!FOOD.includes(c.primary) && c.types.some((t) => STAY.includes(t)))) return 'hotel';
@@ -159,6 +162,14 @@ export async function matchStop(s: Stop, lookups: { n: number }, opts: { live?: 
     // A daytime visit is rarely your hotel: list hotels and rentals after everything else
     options = [...options.filter((c) => kindOf(c) !== 'hotel'), ...options.filter((c) => kindOf(c) === 'hotel')];
   }
+  // Live, in the daytime, with no shop or café right where you stood: you're likely in a park
+  // (a ravine trail can be far from the park's middle, so look a little wider for one)
+  if (opts.live && !overnight && !(options[0] && metres(s, options[0]) <= 40 && !outdoorOf(options[0]))) {
+    lookups.n++;
+    const parks = ((await nearby(s.lat, s.lng, 700, OUTDOOR.slice(0, 6), true)) || []).filter(useful);
+    const park = parks[0];
+    if (park) options = [park, ...options.filter((c) => c.id !== park.id)];
+  }
   if (!options.length) {
     // Out in nature (a volcano, beach or park): look wider for a park or attraction
     lookups.n++;
@@ -171,7 +182,7 @@ export async function matchStop(s: Stop, lookups: { n: number }, opts: { live?: 
   let place = options[0] || null;
   const mins = (t: string | null) => (t ? Number(t.slice(11, 13)) * 60 + Number(t.slice(14, 16)) : -1);
   const meal = [s.start, s.end].some((t) => { const m = mins(t); return (m >= 690 && m <= 870) || (m >= 1080 && m <= 1290); });
-  if (meal && place && kindOf(place) !== 'restaurant') {
+  if (meal && place && kindOf(place) !== 'restaurant' && !outdoorOf(place)) {
     const food = options.find((c) => kindOf(c) === 'restaurant');
     if (food && metres(s, food) <= metres(s, place) + 30) place = food;
   }

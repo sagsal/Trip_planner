@@ -83,10 +83,10 @@ const FIELDS = ['places.id', 'places.displayName', 'places.types', 'places.prima
   'places.shortFormattedAddress', 'places.googleMapsUri', 'places.photos'].join(',');
 
 /** Places near a point, nearest first; null if Google refused the request (e.g. an unknown place type). */
-async function nearby(lat: number, lng: number, radius: number, includedTypes?: string[], primaryOnly = false): Promise<Candidate[] | null> {
+async function nearby(lat: number, lng: number, radius: number, includedTypes?: string[], primaryOnly = false, rank: 'DISTANCE' | 'POPULARITY' = 'DISTANCE'): Promise<Candidate[] | null> {
   const body: any = {
     maxResultCount: 10,
-    rankPreference: 'DISTANCE',
+    rankPreference: rank,
     locationRestriction: { circle: { center: { latitude: lat, longitude: lng }, radius } },
   };
   if (includedTypes) body[primaryOnly ? 'includedPrimaryTypes' : 'includedTypes'] = includedTypes;
@@ -166,8 +166,9 @@ export async function matchStop(s: Stop, lookups: { n: number }, opts: { live?: 
   // (a ravine trail can be far from the park's middle, so look a little wider for one)
   if (opts.live && !overnight && !(options[0] && metres(s, options[0]) <= 40 && !outdoorOf(options[0]))) {
     lookups.n++;
-    const parks = ((await nearby(s.lat, s.lng, 700, OUTDOOR.slice(0, 6), true)) || []).filter(useful);
-    const park = parks[0];
+    // Most-visited first, so a walk along a big park's trail names that park, not a parkette by the path
+    const parks = ((await nearby(s.lat, s.lng, 700, OUTDOOR.slice(0, 6), true, 'POPULARITY')) || []).filter(useful);
+    const park = parks.find((c) => metres(s, c) <= 60) || parks[0];
     if (park) options = [park, ...options.filter((c) => c.id !== park.id)];
   }
   if (!options.length) {

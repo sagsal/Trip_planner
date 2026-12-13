@@ -54,7 +54,7 @@ function closeAnchor(t: TripState, leftAt: string) {
   const stayed = minutesBetween(a.arrived, leftAt);
   const nearHome = t.home && metres(t.home, a) < HOME_M;
   const existing = t.stops.find((s) => s.id === a.id);
-  const span = `${hm(a.arrived)}–${hm(leftAt)} (${Math.round(stayed)} min)`;
+  const span = `${hm(a.arrived)}–${hm(leftAt)} (${Math.round(stayed)} min)${a.reminder && a.reminder <= leftAt ? ', notification due ' + hm(a.reminder) : ''}`;
   if (existing) {
     existing.end = leftAt; // added from a notification while you were there
     log(`Spot ${span}: you added it ✓`, leftAt);
@@ -81,7 +81,7 @@ function closeAnchor(t: TripState, leftAt: string) {
   log(`Spot ${span}: kept as a stop ✓`, leftAt);
 }
 
-/** Plans the "still here?" reminder for 15 minutes from now (quietly skipped at night or near home) */
+/** Plans the "still here?" reminder for 10 minutes from now (quietly skipped at night or near home) */
 async function planReminder(t: TripState, at: { lat: number; lng: number }) {
   await Notifications.cancelScheduledNotificationAsync(REMINDER_ID).catch(() => {});
   if (!t.notify) return;
@@ -91,16 +91,41 @@ async function planReminder(t: TripState, at: { lat: number; lng: number }) {
   const fireAt = new Date(Date.now() + REMIND_MIN * 60000);
   const h = fireAt.getHours();
   if (h >= 22 || h < 7) return;
+  const perm = await Notifications.getPermissionsAsync().catch(() => null);
+  if (perm && !perm.granted && perm.ios?.status !== Notifications.IosAuthorizationStatus.PROVISIONAL) {
+    log('Notification not sent: tripshare isn’t allowed to send notifications');
+    return;
+  }
+  try {
+    await Notifications.scheduleNotificationAsync({
+      identifier: REMINDER_ID,
+      content: {
+        title: 'Somewhere good?',
+        body: 'Looks like you’ve stopped here for a while. Tap to see where you are and add it to your trip.',
+        data: { kind: 'stop' },
+        categoryIdentifier: CATEGORY,
+        sound: 'default',
+        interruptionLevel: 'timeSensitive',
+      },
+      trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: REMIND_MIN * 60 },
+    });
+    // Noted on the stop so the log can say whether it went out
+    if (t.anchor) t.anchor.reminder = localTime(fireAt);
+  } catch (e) {
+    log(`Notification couldn’t be set: ${String((e as Error)?.message || e).slice(0, 120)}`);
+  }
+}
+
+/** A notification in 5 seconds, to check they reach the phone (lock the phone after tapping) */
+export async function testNotification(): Promise<string> {
+  const p = await Notifications.requestPermissionsAsync().catch(() => null);
+  if (!p?.granted) return 'tripshare isn’t allowed to send notifications. Turn them on in iPhone Settings → Notifications → tripshare.';
   await Notifications.scheduleNotificationAsync({
-    identifier: REMINDER_ID,
-    content: {
-      title: 'Somewhere good?',
-      body: 'Looks like you’ve stopped here for a while. Tap to see where you are and add it to your trip.',
-      data: { kind: 'stop' },
-      categoryIdentifier: CATEGORY,
-    },
-    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: REMIND_MIN * 60 },
-  }).catch(() => {});
+    content: { title: 'tripshare test', body: 'Notifications are working.', sound: 'default' },
+    trigger: { type: Notifications.SchedulableTriggerInputTypes.TIME_INTERVAL, seconds: 5 },
+  });
+  log('Test notification sent');
+  return 'Sent. Lock your phone now: it should appear in about 5 seconds.';
 }
 
 /** Handles a batch of positions from the phone (runs in the background too) */

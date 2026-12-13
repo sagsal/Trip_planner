@@ -1,7 +1,8 @@
 import { useCallback, useState } from 'react';
 import { ScrollView, View, Text, StyleSheet, Alert } from 'react-native';
 import { useFocusEffect } from 'expo-router';
-import { readLog, clearLog, isRecording, type LogLine } from '../lib/tracker';
+import { readLog, clearLog, isRecording, testNotification, type LogLine } from '../lib/tracker';
+import * as Notifications from 'expo-notifications';
 import { loadTrip, parseLocal } from '../lib/store';
 import { C } from '../lib/theme';
 import { Body, Button, Kicker } from '../components/ui';
@@ -12,9 +13,11 @@ const when = (t: string) => parseLocal(t).toLocaleString(undefined, { weekday: '
 export default function Log() {
   const [lines, setLines] = useState<LogLine[]>([]);
   const [recording, setRecording] = useState<boolean | null>(null);
+  const [notes, setNotes] = useState('…');
   useFocusEffect(useCallback(() => {
     setLines(readLog().slice().reverse());
     isRecording().then(setRecording);
+    Notifications.getPermissionsAsync().then((p) => setNotes(p.granted ? 'allowed' : 'NOT ALLOWED')).catch(() => setNotes('?'));
   }, []));
   const t = loadTrip();
 
@@ -26,7 +29,9 @@ export default function Log() {
         {t.lastReading ? `  ·  last location ${when(t.lastReading)}` : ''}
         {t.anchor ? `  ·  here since ${when(t.anchor.arrived)}` : ''}
         {`  ·  home ${t.home ? 'set' : 'not set'}`}
+        {`  ·  stop notifications ${t.notify ? 'on' : 'off'}, iPhone: ${notes}`}
       </Text>
+      <Button kind="link" label="SEND ME A TEST NOTIFICATION" onPress={async () => Alert.alert('Test notification', await testNotification())} />
       <Kicker style={{ marginTop: 14 }}>LOG</Kicker>
       {!lines.length && <Text style={s.quiet}>Nothing yet. Spots appear here as you move around with recording on.</Text>}
       {lines.map((l, i) => (

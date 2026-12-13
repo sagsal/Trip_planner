@@ -258,11 +258,29 @@ export async function addWhereIAm(): Promise<string | null> {
   const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null);
   if (!loc) return null;
   const now = localTime();
-  const id = `${loc.timestamp}-here`;
+  const here = { lat: loc.coords.latitude, lng: loc.coords.longitude };
+  let id = `${loc.timestamp}-here`;
+  let since = now;
   updateTrip((t) => {
-    t.stops.push({ id, lat: loc.coords.latitude, lng: loc.coords.longitude, start: now, end: now, source: 'live', added: true });
+    // Already noticed you here (maybe from where you walked in): it's the same visit, at the spot you tapped
+    const a = t.anchor;
+    if (a && metres(a, here) < 200 && minutesBetween(a.arrived, now) < 240) {
+      const existing = t.stops.find((x) => x.id === a.id);
+      if (existing) { existing.lat = here.lat; existing.lng = here.lng; existing.options = undefined; existing.choice = undefined; existing.added = true; id = existing.id; since = existing.start; return; }
+      id = a.id; since = a.arrived;
+    }
+    // A stop the app just closed nearby (an indoor GPS jump ended it a moment ago): continue that one
+    const last = t.stops[t.stops.length - 1];
+    if (!a || id !== a.id) {
+      if (last && last.source === 'live' && !last.removed && metres(last, here) < 200 && minutesBetween(last.end, now) < 15) {
+        last.lat = here.lat; last.lng = here.lng; last.end = now; last.options = undefined; last.choice = undefined; last.added = true;
+        id = last.id; since = last.start;
+        return;
+      }
+    }
+    t.stops.push({ id, lat: here.lat, lng: here.lng, start: since, end: now, source: 'live', added: true });
   });
-  log('You added where you were ✓', now);
+  log(since !== now ? `You added where you were (here since ${hm(since)}) ✓` : 'You added where you were ✓', now);
   return id;
 }
 

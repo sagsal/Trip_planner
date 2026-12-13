@@ -114,7 +114,7 @@ export async function handlePositions(locations: Location.LocationObject[]) {
     const when = localTime(new Date(loc.timestamp));
     if (t.lastReading && when < t.lastReading) continue; // already seen
     if (t.lastReading && minutesBetween(t.lastReading, when) >= 10 && !(t.anchor && metres(t.anchor, { lat: loc.coords.latitude, lng: loc.coords.longitude }) < SAME_SPOT_M + 100)) {
-      log(`No location from the phone ${hm(t.lastReading)}–${hm(when)}, and you had moved`, when);
+      log(`No new location ${hm(t.lastReading)}–${hm(when)}${t.anchor ? ' (normal while you stay in one place)' : ' (the phone may have paused the app)'}`, when);
     }
     t.lastReading = when;
     const acc = loc.coords.accuracy || 50;

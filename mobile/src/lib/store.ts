@@ -42,7 +42,7 @@ export interface Stop {
 }
 
 /** Where you are right now, while recording (not yet a stop) */
-export interface Anchor { id: string; lat: number; lng: number; arrived: string; lastSeen: string; /** weight of the readings averaged into lat/lng */ w?: number; /** where you first stopped: "still here" is measured from this, so a slow walk can't drag the spot along */ lat0?: number; lng0?: number }
+export interface Anchor { id: string; lat: number; lng: number; arrived: string; lastSeen: string; /** weight of the readings averaged into lat/lng */ w?: number; /** where you first stopped: "still here" is measured from this, so a slow walk can't drag the spot along */ lat0?: number; lng0?: number; /** readings outside the spot not yet trusted (indoor GPS jumps about) */ out?: { n: number; at: string; lat: number; lng: number } }
 
 export interface TripState {
   active: boolean;

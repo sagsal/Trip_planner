@@ -122,19 +122,32 @@ export async function handlePositions(locations: Location.LocationObject[]) {
     const p = { lat: loc.coords.latitude, lng: loc.coords.longitude };
     const moving = (loc.coords.speed ?? 0) > 1.2; // walking on (about 4 km/h) or faster
     const origin = t.anchor ? { lat: t.anchor.lat0 ?? t.anchor.lat, lng: t.anchor.lng0 ?? t.anchor.lng } : null;
-    if (t.anchor && origin && !moving && metres(origin, p) < SAME_SPOT_M + Math.min(acc, 60)) {
+    const away = origin ? metres(origin, p) : Infinity;
+    if (t.anchor && origin && !moving && away < SAME_SPOT_M + Math.min(acc, 60)) {
       // Still here: fold the reading into the spot, trusting precise readings more
       const a = t.anchor, w = a.w || 1, wp = 1 / Math.max(5, acc);
       a.lat = (a.lat * w + p.lat * wp) / (w + wp);
       a.lng = (a.lng * w + p.lng * wp) / (w + wp);
       a.w = w + wp;
       a.lastSeen = when;
+      a.out = undefined; // that jump was just the GPS wobbling
       continue;
     }
+    // Outside the spot. Indoors the GPS jumps about, so one stray reading doesn't mean you left:
+    // you've left once you're moving, or two readings in a row put you elsewhere for 45+ seconds, or you're far off.
+    let leftAt = when, from = p;
+    if (t.anchor && !moving && away < 250) {
+      const o = t.anchor.out || (t.anchor.out = { n: 0, at: when, lat: p.lat, lng: p.lng });
+      o.n++;
+      if (o.n < 2 || minutesBetween(o.at, when) < 0.75) continue;
+      leftAt = o.at; from = { lat: o.lat, lng: o.lng };
+    } else if (t.anchor?.out) {
+      leftAt = t.anchor.out.at;
+    }
     // Somewhere new: close the old spot, start a new one
-    closeAnchor(t, when);
-    t.anchor = { id: `${loc.timestamp}`, lat: p.lat, lng: p.lng, lat0: p.lat, lng0: p.lng, arrived: when, lastSeen: when, w: 1 / Math.max(5, acc) };
-    movedAt = p;
+    closeAnchor(t, leftAt);
+    t.anchor = { id: `${loc.timestamp}`, lat: from.lat, lng: from.lng, lat0: from.lat, lng0: from.lng, arrived: leftAt, lastSeen: when, w: 1 / Math.max(5, acc) };
+    movedAt = from;
   }
   if (vague >= 3) log(`${vague} rough readings skipped (often indoors)`);
   saveTrip(t);
@@ -151,6 +164,8 @@ TaskManager.defineTask<{ eventType: Location.GeofencingEventType }>(GEO_TASK, as
     if (!loadTrip().active) return;
     if (!(await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false))) {
       log('The app had been closed: woke it up because you moved on');
+      // How long you stayed is unknown (nothing was recorded meanwhile): count only the time actually seen
+      updateTrip((t) => { if (t.anchor) closeAnchor(t, t.anchor.lastSeen); });
       await Location.startLocationUpdatesAsync(TASK, OPTIONS).catch(() => {});
     }
     const loc = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High }).catch(() => null);

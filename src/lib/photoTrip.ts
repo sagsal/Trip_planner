@@ -168,8 +168,10 @@ export async function matchStop(s: Stop, lookups: { n: number }, opts: { live?: 
     lookups.n++;
     // Most-visited first, so a walk along a big park's trail names that park, not a parkette by the path
     const parks = ((await nearby(s.lat, s.lng, 700, OUTDOOR.slice(0, 6), true, 'POPULARITY')) || []).filter(useful);
-    const park = parks.find((c) => metres(s, c) <= 60) || parks[0];
-    if (park) options = [park, ...options.filter((c) => c.id !== park.id)];
+    const near = parks.find((c) => metres(s, c) <= 60);
+    // Both the park right here and the big one around it, so stops along one walk share a park and join up
+    const picks = [near, parks[0]].filter((c, i, a): c is Candidate => !!c && a.findIndex((x) => x?.id === c.id) === i);
+    if (picks.length) options = [...picks, ...options.filter((c) => !picks.some((p) => p.id === c.id))];
   }
   if (!options.length) {
     // Out in nature (a volcano, beach or park): look wider for a park or attraction

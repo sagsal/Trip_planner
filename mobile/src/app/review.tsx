@@ -47,17 +47,21 @@ export default function Review() {
 
   const stops = trip.stops.filter((s) => s.options && s.options.length);
   const kept = stops.filter((s) => !s.removed);
+  const removedStops = stops.filter((x) => x.removed && x.options?.length);
+  const [showRemoved, setShowRemoved] = useState(false);
   const waiting = trip.stops.filter((s) => !s.options && !s.removed).length;
   const changeLeg = (id: string, f: (e: LegEdit) => void) => setTrip(updateTrip((t) => { t.legs = t.legs || {}; const e = t.legs[id] || {}; f(e); t.legs[id] = e; }));
   const legs = useMemo(() => findLegs(kept, trip.legs), [kept, trip.legs]);
   // Airports and stations you passed through show as part of the journey, not as places
   const covered = useMemo(() => new Set(legs.flatMap((l) => l.covers)), [legs]);
   const places = kept.filter((x) => !covered.has(x.id));
+  const removedLegs = legs.filter((l) => l.removed);
   type Entry = { leg: Leg; stop?: undefined } | { stop: Stop; leg?: undefined };
   const days = useMemo(() => {
     const entries: [string, Entry][] = [
-      ...stops.filter((x) => !covered.has(x.id)).map((x) => [`${x.start}1`, { stop: x }] as [string, Entry]),
-      ...legs.map((l) => [`${l.at}0`, { leg: l }] as [string, Entry]),
+      // Removed places and journeys leave the list (they're kept below under "Removed", to bring back)
+      ...stops.filter((x) => !covered.has(x.id) && !x.removed).map((x) => [`${x.start}1`, { stop: x }] as [string, Entry]),
+      ...legs.filter((l) => !l.removed).map((l) => [`${l.at}0`, { leg: l }] as [string, Entry]),
     ];
     const m = new Map<string, Entry[]>();
     for (const [key, e] of entries.sort((a, b) => a[0].localeCompare(b[0]))) {
@@ -211,6 +215,34 @@ export default function Review() {
           </View>
         ))}
 
+        {(removedStops.length > 0 || removedLegs.length > 0) && (
+          <View style={{ marginTop: 14 }}>
+            <Button kind="link" label={`${showRemoved ? 'HIDE' : 'SHOW'} REMOVED (${removedStops.length + removedLegs.length})`} onPress={() => setShowRemoved(!showRemoved)} />
+            {showRemoved && (
+              <View>
+                {removedStops.map((x) => (
+                  <View key={x.id} style={s.removedRow}>
+                    <Text style={s.removedName} numberOfLines={1}>{chosen(x)?.name || 'A place'} · {dayLabel(x.start)} {timeLabel(x.start)}</Text>
+                    <Pressable onPress={() => change(x.id, (y) => { y.removed = false; })} hitSlop={8}><Text style={[s.toggle, { color: C.teal }]}>ADD BACK</Text></Pressable>
+                  </View>
+                ))}
+                {removedLegs.map((l) => (
+                  <View key={l.id} style={s.removedRow}>
+                    <Text style={s.removedName} numberOfLines={1}>{modeOf(l.mode).icon} {l.from} → {l.to}</Text>
+                    <Pressable onPress={() => changeLeg(l.id, (e) => { e.removed = false; })} hitSlop={8}><Text style={[s.toggle, { color: C.teal }]}>ADD BACK</Text></Pressable>
+                  </View>
+                ))}
+                {removedStops.length > 0 && (
+                  <Button kind="link" label="DELETE REMOVED PLACES FOR GOOD" onPress={() => Alert.alert('Delete removed places?', 'They can’t be brought back.', [
+                    { text: 'Keep', style: 'cancel' },
+                    { text: 'Delete', style: 'destructive', onPress: () => setTrip(updateTrip((t) => { t.stops = t.stops.filter((y) => !y.removed); })) },
+                  ])} />
+                )}
+              </View>
+            )}
+          </View>
+        )}
+
         {places.length > 0 && (
           <View style={{ marginTop: 18 }}>
             <Text style={s.label}>TRIP NAME</Text>
@@ -281,6 +313,8 @@ function LegCard({ leg, change }: { leg: Leg; change: (f: (e: LegEdit) => void) 
 }
 
 const s = StyleSheet.create({
+  removedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line },
+  removedName: { flex: 1, fontSize: 14, color: C.quiet },
   leg: { borderLeftWidth: 3, borderLeftColor: C.teal, backgroundColor: C.paper, paddingVertical: 10, paddingLeft: 14, paddingRight: 4, marginBottom: 12 },
   legTitle: { fontFamily: 'Menlo', fontSize: 11, letterSpacing: 1.2, color: C.teal },
   legRoute: { fontFamily: 'Georgia', fontSize: 17, color: C.ink, marginTop: 4 },

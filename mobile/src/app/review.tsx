@@ -4,7 +4,7 @@ import { router, useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { api, getMember, ApiError } from '../lib/api';
-import { loadTrip, updateTrip, chosen, parseLocal, type Stop, type Kind, type TripState, type LegEdit } from '../lib/store';
+import { loadTrip, updateTrip, chosen, parseLocal, type Stop, type Kind, type PlaceOption, type TripState, type LegEdit } from '../lib/store';
 import { findLegs, MODES, modeOf, type Leg } from '../lib/legs';
 import { matchStops, needsMatch } from '../lib/match';
 import { PlaceSearch } from '../components/PlaceSearch';
@@ -27,6 +27,13 @@ export default function Review() {
   const [title, setTitle] = useState(loadTrip().title || '');
   const [saving, setSaving] = useState<'' | 'draft' | 'publish'>('');
   const [openOptions, setOpenOptions] = useState<string | null>(null);
+  const [adding, setAdding] = useState<string | null>(null);
+  // A place the app missed: added to that day by searching its name
+  const addPlace = (day: string, near: Stop, o: PlaceOption) => setTrip(updateTrip((t) => {
+    const later = t.stops.filter((x) => x.start.slice(0, 10) === day).map((x) => x.end).sort().pop() || `${day}T12:00:00`;
+    t.stops.push({ id: `m-${Date.now()}`, lat: o.lat, lng: o.lng, start: later, end: later, source: 'live', added: true, picked: true, options: [o], choice: 0, city: o.city || near.city, country: o.country || near.country });
+    t.stops.sort((a, b) => a.start.localeCompare(b.start));
+  }));
 
   const refresh = () => setTrip(loadTrip());
   const change = (id: string, f: (s: Stop) => void) => setTrip(updateTrip((t) => { const s = t.stops.find((x) => x.id === id); if (s) f(s); }));
@@ -218,6 +225,15 @@ export default function Review() {
                 </View>
               );
             })}
+            {(() => {
+              const near = list.map((e) => e.stop).filter(Boolean).pop() as Stop | undefined;
+              if (!near) return null;
+              return adding === day ? (
+                <PlaceSearch lat={near.lat} lng={near.lng} onPick={(o) => { addPlace(day, near, o); setAdding(null); }} />
+              ) : (
+                <Button kind="link" label="+ ADD A PLACE THE APP MISSED" onPress={() => setAdding(day)} />
+              );
+            })()}
           </View>
         ))}
 

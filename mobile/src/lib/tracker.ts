@@ -72,7 +72,8 @@ function closeAnchor(t: TripState, leftAt: string) {
   if (stayed < DWELL_MIN) { if (stayed >= 1) log(`Spot ${span}: too short to count (${DWELL_MIN} min needed)`, leftAt); return; }
   // Stepped out and came back (or the GPS wobbled): still the same stop
   const last = t.stops[t.stops.length - 1];
-  if (last && !last.removed && last.source === 'live' && metres(last, a) < 60 && minutesBetween(last.end, a.arrived) < 10) {
+  // (not when this spot is a long stay of its own, like your room after dinner, or you picked that place yourself)
+  if (last && !last.removed && !last.picked && stayed < 60 && last.source === 'live' && metres(last, a) < 60 && minutesBetween(last.end, a.arrived) < 10) {
     last.end = leftAt;
     log(`Spot ${span}: same place as the stop before, joined to it ✓`, leftAt);
     return;
@@ -301,21 +302,16 @@ export async function addWhereIAm(): Promise<string | null> {
   let id = `${loc.timestamp}-here`;
   let since = now;
   updateTrip((t) => {
-    // Already noticed you here (maybe from where you walked in): it's the same visit, at the spot you tapped
     const a = t.anchor;
-    if (a && metres(a, here) < 200 && minutesBetween(a.arrived, now) < 240) {
-      const existing = t.stops.find((x) => x.id === a.id);
-      if (existing) { existing.lat = here.lat; existing.lng = here.lng; existing.options = undefined; existing.choice = undefined; existing.added = true; id = existing.id; since = existing.start; return; }
+    const anchorStop = a ? t.stops.find((x) => x.id === a.id) : undefined;
+    if (a && !anchorStop && metres(a, here) < 200 && minutesBetween(a.arrived, now) < 240) {
+      // Already noticed you here but not yet a stop: this is that visit, at the spot you tapped
       id = a.id; since = a.arrived;
-    }
-    // A stop the app just closed nearby (an indoor GPS jump ended it a moment ago): continue that one
-    const last = t.stops[t.stops.length - 1];
-    if (!a || id !== a.id) {
-      if (last && last.source === 'live' && !last.removed && metres(last, here) < 200 && minutesBetween(last.end, now) < 15) {
-        last.lat = here.lat; last.lng = here.lng; last.end = now; last.options = undefined; last.choice = undefined; last.added = true;
-        id = last.id; since = last.start;
-        return;
-      }
+    } else if (a) {
+      // The spot you were at is already a stop (e.g. dinner): keep it as it is, ending now,
+      // and start a fresh spot here so the two places stay separate
+      if (anchorStop) anchorStop.end = now;
+      t.anchor = { id, lat: here.lat, lng: here.lng, lat0: here.lat, lng0: here.lng, arrived: now, lastSeen: now, w: 1 / Math.max(5, loc.coords.accuracy || 30) };
     }
     t.stops.push({ id, lat: here.lat, lng: here.lng, start: since, end: now, source: 'live', added: true });
   });

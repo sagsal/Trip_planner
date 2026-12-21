@@ -7,6 +7,7 @@ import { api, getMember, ApiError } from '../lib/api';
 import { loadTrip, updateTrip, chosen, parseLocal, type Stop, type Kind, type TripState, type LegEdit } from '../lib/store';
 import { findLegs, MODES, modeOf, type Leg } from '../lib/legs';
 import { matchStops, needsMatch } from '../lib/match';
+import { PlaceSearch } from '../components/PlaceSearch';
 import { includeCurrentSpot } from '../lib/tracker';
 import { C, SITE } from '../lib/theme';
 import { Button, Note, Kicker } from '../components/ui';
@@ -176,7 +177,7 @@ export default function Review() {
                   </View>
                   {!out && (
                     <>
-                      {(stop.options?.length || 0) > 1 && (
+                      {(stop.options?.length || 0) > 0 && (
                         <Pressable onPress={() => setOpenOptions(openOptions === stop.id ? null : stop.id)} hitSlop={6}>
                           <Text style={s.link}>{openOptions === stop.id ? 'Hide other places' : 'Not the right place?'}</Text>
                         </Pressable>
@@ -187,6 +188,9 @@ export default function Review() {
                           <Text style={s.meta}>{o.address}</Text>
                         </Pressable>
                       ))}
+                      {openOptions === stop.id && (
+                        <PlaceSearch lat={stop.lat} lng={stop.lng} onPick={(o) => { change(stop.id, (x) => { x.options = [o, ...(x.options || []).filter((y) => y.id !== o.id)]; x.choice = 0; x.kind = undefined; x.picked = true; }); setOpenOptions(null); }} />
+                      )}
                       <View style={s.chips}>
                         {KINDS.map(({ k, label }) => (
                           <Pressable key={k} onPress={() => change(stop.id, (x) => { x.kind = k; })} style={[s.chip, kind === k && s.chipOn]}>

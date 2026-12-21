@@ -5,6 +5,7 @@ import { Image } from 'expo-image';
 import { api, ApiError } from '../lib/api';
 import { loadTrip, updateTrip, localTime, type PlaceOption } from '../lib/store';
 import { addCurrentSpot, addWhereIAm } from '../lib/tracker';
+import { PlaceSearch } from '../components/PlaceSearch';
 import { C, SITE } from '../lib/theme';
 import { Button, Body, Note } from '../components/ui';
 
@@ -75,6 +76,15 @@ export default function Here() {
           </View>
         </Pressable>
       ))}
+      {stopId && options !== null && (() => {
+        const st = loadTrip().stops.find((y) => y.id === stopId);
+        return st ? (
+          <PlaceSearch lat={st.lat} lng={st.lng} onPick={(o) => {
+            updateTrip((x) => { const y = x.stops.find((z) => z.id === stopId); if (y) { y.options = [o, ...(y.options || []).filter((z) => z.id !== o.id)]; y.choice = 0; y.removed = false; y.picked = true; if (!y.city) { y.city = o.city; y.country = o.country; } } });
+            router.back();
+          }} />
+        ) : null;
+      })()}
       <Button kind="outline" label="NOT WORTH ADDING" onPress={skip} style={{ marginTop: 10 }} />
       <Button kind="link" label="DECIDE LATER" onPress={() => router.back()} />
     </ScrollView>

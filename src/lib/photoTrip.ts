@@ -82,6 +82,44 @@ export const kindOf = (c: { primary: string; types: string[] }): Kind => {
 const FIELDS = ['places.id', 'places.displayName', 'places.types', 'places.primaryType', 'places.location', 'places.addressComponents',
   'places.shortFormattedAddress', 'places.googleMapsUri', 'places.photos'].join(',');
 
+function toCandidate(p: any, lat: number, lng: number): Candidate {
+  const comp = (t: string) => (p.addressComponents || []).find((c: any) => (c.types || []).includes(t))?.longText || '';
+  return {
+    id: String(p.id),
+    name: p.displayName?.text || '',
+    types: p.types || [],
+    primary: p.primaryType || '',
+    lat: p.location?.latitude ?? lat,
+    lng: p.location?.longitude ?? lng,
+    city: comp('locality') || comp('postal_town') || comp('administrative_area_level_3') || comp('administrative_area_level_2') || comp('administrative_area_level_1'),
+    country: comp('country'),
+    address: p.shortFormattedAddress || '',
+    maps: p.googleMapsUri || `https://www.google.com/maps/place/?q=place_id:${p.id}`,
+    photo: p.photos?.[0]?.name ? `/api/places/photo?place=${encodeURIComponent(p.id)}&name=${encodeURIComponent(p.photos[0].name)}` : null,
+  } as Candidate;
+}
+
+/** Places matching a name near a point (when the guess is wrong and the place isn't in the list) */
+export async function searchNear(q: string, lat: number, lng: number): Promise<Candidate[]> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 12000);
+  try {
+    const res = await fetch('https://places.googleapis.com/v1/places:searchText', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Goog-Api-Key': GOOGLE_PLACES_API_KEY, 'X-Goog-FieldMask': FIELDS },
+      body: JSON.stringify({ textQuery: q, maxResultCount: 8, locationBias: { circle: { center: { latitude: lat, longitude: lng }, radius: 20000 } } }),
+      signal: controller.signal,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) { console.error('Places search failed:', res.status); return []; }
+    return (data.places || []).map((p: any) => toCandidate(p, lat, lng)).filter((c: Candidate) => c.name);
+  } catch {
+    return [];
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Places near a point, nearest first; null if Google refused the request (e.g. an unknown place type). */
 async function nearby(lat: number, lng: number, radius: number, includedTypes?: string[], primaryOnly = false, rank: 'DISTANCE' | 'POPULARITY' = 'DISTANCE'): Promise<Candidate[] | null> {
   const body: any = {
@@ -104,22 +142,7 @@ async function nearby(lat: number, lng: number, radius: number, includedTypes?: 
       console.error('Places nearby failed:', res.status, data?.error?.message || '');
       return null;
     }
-    return (data.places || []).map((p: any) => {
-      const comp = (t: string) => (p.addressComponents || []).find((c: any) => (c.types || []).includes(t))?.longText || '';
-      return {
-        id: String(p.id),
-        name: p.displayName?.text || '',
-        types: p.types || [],
-        primary: p.primaryType || '',
-        lat: p.location?.latitude ?? lat,
-        lng: p.location?.longitude ?? lng,
-        city: comp('locality') || comp('postal_town') || comp('administrative_area_level_3') || comp('administrative_area_level_2') || comp('administrative_area_level_1'),
-        country: comp('country'),
-        address: p.shortFormattedAddress || '',
-        maps: p.googleMapsUri || `https://www.google.com/maps/place/?q=place_id:${p.id}`,
-        photo: p.photos?.[0]?.name ? `/api/places/photo?place=${encodeURIComponent(p.id)}&name=${encodeURIComponent(p.photos[0].name)}` : null,
-      } as Candidate;
-    }).filter((c: Candidate) => c.name);
+    return (data.places || []).map((p: any) => toCandidate(p, lat, lng)).filter((c: Candidate) => c.name);
   } catch (e) {
     console.error('Places nearby error:', e instanceof Error ? e.message : e);
     return [];
@@ -161,6 +184,13 @@ export async function matchStop(s: Stop, lookups: { n: number }, opts: { live?: 
   } else if (options.some((c) => kindOf(c) !== 'hotel')) {
     // A daytime visit is rarely your hotel: list hotels and rentals after everything else
     options = [...options.filter((c) => kindOf(c) !== 'hotel'), ...options.filter((c) => kindOf(c) === 'hotel')];
+  }
+  // Live, in the evening or morning, with no hotel in the list: add the nearest one (you may be staying there)
+  const h0 = hourOf(s.start), h1 = hourOf(s.end);
+  if (opts.live && !overnight && (h0 >= 17 || h1 >= 17 || h1 < 10) && !options.some((c) => kindOf(c) === 'hotel')) {
+    lookups.n++;
+    const stay = ((await nearby(s.lat, s.lng, 400, ['lodging'])) || []).find(useful);
+    if (stay) options = [...options, stay];
   }
   // Live, in the daytime, with no shop or café right where you stood: you're likely in a park
   // (a ravine trail can be far from the park's middle, so look a little wider for one)

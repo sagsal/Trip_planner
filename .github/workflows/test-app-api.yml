@@ -47,6 +47,8 @@ jobs:
           for (const c of b.trip?.cities || []) console.log(`  ${c.name}, ${c.country}: ${c.numberOfDays} days, stays ${c.hotels.map((h) => h.name).join(', ')} | ${c.days.map((d) => `day ${d.dayNumber}: ${[...d.restaurants, ...d.activities].map((p) => p.name).join(', ')}`).join(' | ')}`);
           for (const c of b.trip?.cities || []) console.log(`  arrival into ${c.name}:`, JSON.stringify(c.arrival || null));
           console.log('  travelInfo:', JSON.stringify(b.trip?.travelInfo || null));
+          const sr = await (await fetch(`${SITE}/api/app/search`, { method: "POST", headers: H, body: JSON.stringify({ q: 'Valle Escondido', lat: 10.329, lng: -84.82 }) })).json();
+          console.log('search:', (sr.options || []).slice(0, 3).map((o) => `${o.name} [${o.kind}]`).join(' / ') || JSON.stringify(sr));
           const cities = b.trip?.cities || [];
           let [ts, t] = await j(await fetch(`${SITE}/api/trips`, { method: 'POST', headers: H, body: JSON.stringify({
             title: 'App test (draft)', description: '', startDate: b.trip?.startDate, endDate: b.trip?.endDate,

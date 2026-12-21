@@ -3,9 +3,14 @@ import { loadTrip, updateTrip, type PlaceOption, type Stop } from './store';
 
 interface Matched { lat: number; lng: number; start: string | null; end: string | null; city: string; country: string; photos?: number; options: PlaceOption[] }
 
+const hoursBetween = (a: string, b: string) => (Date.parse(b) - Date.parse(a)) / 3600000;
+/** Not looked up yet, or a stay that has grown by hours since (an evening at the hotel became the night) */
+const stale = (s: Stop) => !s.removed && (!s.options || (!s.picked && s.source === 'live' && !!s.matchedEnd && hoursBetween(s.matchedEnd, s.end) >= 2));
+export const needsMatch = (stops: Stop[]) => stops.some(stale);
+
 /** Asks tripshare which places each unmatched stop most likely was (needs a connection). */
 export async function matchStops(): Promise<number> {
-  const todo = loadTrip().stops.filter((s) => !s.options && !s.removed);
+  const todo = loadTrip().stops.filter(stale);
   if (!todo.length) { updateTrip(joinWalks); return 0; }
   let done = 0;
   for (let i = 0; i < todo.length; i += 20) {
@@ -19,6 +24,7 @@ export async function matchStops(): Promise<number> {
         const s = t.stops.find((x) => x.id === b.id);
         if (!s || !m) return;
         s.options = m.options || [];
+        s.matchedEnd = s.end;
         s.city = m.city;
         s.country = m.country;
         s.choice = 0;

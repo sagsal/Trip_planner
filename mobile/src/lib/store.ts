@@ -34,6 +34,10 @@ export interface Stop {
   country?: string;
   /** Which option the member picked (default the first) */
   choice?: number;
+  /** You picked the place yourself (so it's never re-guessed) */
+  picked?: boolean;
+  /** The end time when the place was guessed: a stay that grows into a night is guessed again (it's probably your hotel) */
+  matchedEnd?: string;
   /** Removed from the trip by the member */
   removed?: boolean;
   /** Added from a notification while still there */

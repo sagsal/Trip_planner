@@ -53,7 +53,7 @@ export default function Here() {
   })(); }, []);
 
   const pick = (i: number) => {
-    if (stopId) updateTrip((x) => { const s = x.stops.find((y) => y.id === stopId); if (s) { s.choice = i; s.removed = false; } });
+    if (stopId) updateTrip((x) => { const s = x.stops.find((y) => y.id === stopId); if (s) { s.choice = i; s.removed = false; s.picked = true; } });
     router.back();
   };
   const skip = () => {

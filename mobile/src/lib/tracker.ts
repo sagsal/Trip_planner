@@ -57,7 +57,7 @@ function closeAnchor(t: TripState, leftAt: string) {
   const span = `${hm(a.arrived)}–${hm(leftAt)} (${Math.round(stayed)} min)${a.reminder && a.reminder <= leftAt ? ', notification due ' + hm(a.reminder) : ''}`;
   if (existing) {
     existing.end = leftAt; // added from a notification while you were there
-    log(`Spot ${span}: you added it ✓`, leftAt);
+    log(`Spot ${span}: kept as a stop ✓`, leftAt);
     return;
   }
   // You tapped "I'm here" while at this spot: that stop covers your whole visit
@@ -276,6 +276,20 @@ export async function pauseRecording() {
 
 export async function isRecording() {
   return Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false);
+}
+
+/** Review while you're still somewhere (your hotel tonight): that spot counts already, if you've been there a while */
+export function includeCurrentSpot() {
+  updateTrip((t) => {
+    const a = t.anchor;
+    if (!a || !t.active) return;
+    if (t.home && metres(t.home, a) < HOME_M) return;
+    const now = localTime();
+    if (minutesBetween(a.arrived, now) < DWELL_MIN) return;
+    const existing = t.stops.find((x) => x.id === a.id);
+    if (existing) { existing.end = now; return; }
+    t.stops.push({ id: a.id, lat: a.lat, lng: a.lng, start: a.arrived, end: now, source: 'live' });
+  });
 }
 
 /** "I'm here, add it": for quick stops (a viewpoint, a shop) — the spot you're at becomes a stop now */

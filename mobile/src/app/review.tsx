@@ -6,7 +6,8 @@ import * as WebBrowser from 'expo-web-browser';
 import { api, getMember, ApiError } from '../lib/api';
 import { loadTrip, updateTrip, chosen, parseLocal, type Stop, type Kind, type TripState, type LegEdit } from '../lib/store';
 import { findLegs, MODES, modeOf, type Leg } from '../lib/legs';
-import { matchStops } from '../lib/match';
+import { matchStops, needsMatch } from '../lib/match';
+import { includeCurrentSpot } from '../lib/tracker';
 import { C, SITE } from '../lib/theme';
 import { Button, Note, Kicker } from '../components/ui';
 
@@ -31,7 +32,8 @@ export default function Review() {
 
   const match = useCallback(async () => {
     setMessage('');
-    if (!loadTrip().stops.some((s) => !s.options && !s.removed)) return;
+    includeCurrentSpot(); // where you are right now (e.g. your hotel) shows before you leave
+    if (!needsMatch(loadTrip().stops)) { refresh(); return; }
     setMatching(true);
     try {
       await matchStops();
@@ -180,7 +182,7 @@ export default function Review() {
                         </Pressable>
                       )}
                       {openOptions === stop.id && stop.options!.map((o, i) => (
-                        <Pressable key={o.id} onPress={() => { change(stop.id, (x) => { x.choice = i; x.kind = undefined; }); setOpenOptions(null); }} style={[s.option, i === (stop.choice || 0) && { borderColor: C.ink }]}>
+                        <Pressable key={o.id} onPress={() => { change(stop.id, (x) => { x.choice = i; x.kind = undefined; x.picked = true; }); setOpenOptions(null); }} style={[s.option, i === (stop.choice || 0) && { borderColor: C.ink }]}>
                           <Text style={s.optionName}>{o.name}</Text>
                           <Text style={s.meta}>{o.address}</Text>
                         </Pressable>

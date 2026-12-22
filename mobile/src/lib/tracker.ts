@@ -61,7 +61,7 @@ function closeAnchor(t: TripState, leftAt: string) {
     return;
   }
   // You tapped "I'm here" while at this spot: that stop covers your whole visit
-  const tapped = t.stops.find((x) => x.added && x.source === 'live' && metres(x, a) < 80 && x.start >= a.arrived && x.start <= leftAt);
+  const tapped = t.stops.find((x) => x.added && !x.id.startsWith('m-') && x.source === 'live' && metres(x, a) < 80 && x.start >= a.arrived && x.start <= leftAt);
   if (tapped) {
     tapped.start = a.arrived < tapped.start ? a.arrived : tapped.start;
     tapped.end = leftAt;

@@ -44,7 +44,7 @@ export default function Here() {
       .then((r) => {
         const m = r.stops[0];
         setOptions(m?.options || []);
-        if (id && m) updateTrip((x) => { const s = x.stops.find((y) => y.id === id); if (s) { s.options = m.options; s.city = m.city; s.country = m.country; s.choice = 0; } });
+        if (id && m) updateTrip((x) => { const s = x.stops.find((y) => y.id === id); if (s && !s.picked) { s.options = m.options; s.city = m.city; s.country = m.country; s.choice = 0; } });
       })
       .catch((e) => {
         if (e instanceof ApiError && e.signIn) return router.replace('/login');

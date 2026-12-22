@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import { AppState, Alert } from 'react-native';
+import * as Updates from 'expo-updates';
 import { Stack, router } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import * as Notifications from 'expo-notifications';
@@ -18,7 +20,27 @@ export default function RootLayout() {
     const last = Notifications.getLastNotificationResponse?.();
     if (last) open(last);
     const sub = Notifications.addNotificationResponseReceivedListener(open);
-    return () => sub.remove();
+
+    // While recording, the phone keeps the app running for days, so updates rarely get a fresh start:
+    // look for one whenever the app comes to the front, and offer to restart into it
+    let lastCheck = 0, offered = false;
+    const checkForUpdate = async () => {
+      if (__DEV__ || offered || Date.now() - lastCheck < 10 * 60000) return;
+      lastCheck = Date.now();
+      try {
+        const u = await Updates.checkForUpdateAsync();
+        if (!u.isAvailable) return;
+        await Updates.fetchUpdateAsync();
+        offered = true;
+        Alert.alert('Improvements ready', 'A newer version of tripshare is ready. Restart now? Your trip and places are kept.', [
+          { text: 'Later', style: 'cancel' },
+          { text: 'Restart', onPress: () => { Updates.reloadAsync().catch(() => {}); } },
+        ]);
+      } catch {}
+    };
+    checkForUpdate();
+    const appState = AppState.addEventListener('change', (st) => { if (st === 'active') checkForUpdate(); });
+    return () => { sub.remove(); appState.remove(); };
   }, []);
 
   return (

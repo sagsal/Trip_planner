@@ -3,6 +3,7 @@ import { ScrollView, View, Text, StyleSheet, Alert } from 'react-native';
 import { useFocusEffect } from 'expo-router';
 import { readLog, clearLog, isRecording, testNotification, type LogLine } from '../lib/tracker';
 import * as Notifications from 'expo-notifications';
+import * as Updates from 'expo-updates';
 import { loadTrip, parseLocal } from '../lib/store';
 import { C } from '../lib/theme';
 import { Body, Button, Kicker } from '../components/ui';
@@ -30,6 +31,7 @@ export default function Log() {
         {t.anchor ? `  ·  here since ${when(t.anchor.arrived)}` : ''}
         {`  ·  home ${t.home ? 'set' : 'not set'}`}
         {`  ·  stop notifications ${t.notify ? 'on' : 'off'}, iPhone: ${notes}`}
+        {`  ·  app version ${Updates.createdAt ? Updates.createdAt.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'built-in'}`}
       </Text>
       <Button kind="link" label="SEND ME A TEST NOTIFICATION" onPress={async () => Alert.alert('Test notification', await testNotification())} />
       <Kicker style={{ marginTop: 14 }}>LOG</Kicker>

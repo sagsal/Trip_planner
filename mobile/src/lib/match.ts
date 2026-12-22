@@ -53,6 +53,10 @@ export function joinWalks(t: { stops: Stop[] }) {
       const b = live[j];
       if (gapMinutes(a.end, b.start) > 20) break;
       const pa = a.options![a.choice || 0], pb = b.options![b.choice || 0];
+      // Only stretches of the walk itself join up: never a place you picked, added, wrote about or rated,
+      // and never a restaurant, hotel or shop you went into (a lodge's restaurant sits next to its reserve)
+      const plain = (x: Stop, p?: PlaceOption) => !x.picked && !x.added && !x.review && !x.rating && !x.kind && (!!p?.outdoor || gapMinutes(x.start, x.end) < 15) && p?.kind !== 'restaurant' && p?.kind !== 'hotel';
+      if (!plain(a, pa) || !plain(b, pb)) break;
       const park = pa?.outdoor && b.options!.some((o) => o.id === pa.id) ? pa : pb?.outdoor && a.options!.some((o) => o.id === pb.id) ? pb : null;
       if (!park) break;
       a.choice = a.options!.findIndex((o) => o.id === park.id);

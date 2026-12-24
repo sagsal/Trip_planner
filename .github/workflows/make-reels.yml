@@ -1,0 +1,66 @@
+name: Make carousel slides and Reels
+
+# Downloads each trip's carousel slides from the live site and turns them into a 9:16 Reel,
+# then publishes both on the "media" branch (public links Buffer can fetch). Trip data shown is public.
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: 'Trip ids, comma separated'
+        required: true
+
+permissions:
+  contents: write
+
+jobs:
+  make:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install ffmpeg
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq ffmpeg >/dev/null
+      - name: Build
+        env:
+          IDS: ${{ inputs.ids }}
+        run: |
+          set -e
+          mkdir -p out/slides out/reels
+          for id in $(echo "$IDS" | tr ',' ' '); do
+            info=$(curl -sf "https://tripshare.org/og/slide/$id/info.json") || { echo "$id: not available"; continue; }
+            n=$(echo "$info" | jq .count)
+            echo "$id: $(echo "$info" | jq -r .title) — $n slides — $(echo "$info" | jq -r '[.units[].name] | join(" → ")')"
+            mkdir -p "out/slides/$id" "work/$id"
+            inputs=""; filters=""; i=0
+            while [ $i -lt $n ]; do
+              curl -sf --retry 3 -o "out/slides/$id/$i.png" "https://tripshare.org/og/slide/$id/$i.png"
+              curl -sf --retry 3 -o "work/$id/$i.png" "https://tripshare.org/og/slide/$id/$i.png?f=reel"
+              i=$((i+1))
+            done
+            # Each frame 3 s (cover and last 3.5 s), with a 0.5 s crossfade and a slow push-in
+            args=(); fl=""; prev=""; off=0
+            for i in $(seq 0 $((n-1))); do
+              d=3; { [ $i -eq 0 ] || [ $i -eq $((n-1)) ]; } && d=3.5
+              args+=(-loop 1 -t $d -i "work/$id/$i.png")
+              fl="$fl[$i:v]scale=1188:2112,zoompan=z='min(1+0.0008*on,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,setsar=1,format=yuv420p,trim=duration=$d,setpts=PTS-STARTPTS[v$i];"
+            done
+            last="v0"; acc=3.5
+            for i in $(seq 1 $((n-1))); do
+              d=3; [ $i -eq $((n-1)) ] && d=3.5
+              off=$(echo "$acc - 0.5" | bc)
+              fl="$fl[$last][v$i]xfade=transition=fade:duration=0.5:offset=$off[x$i];"
+              last="x$i"; acc=$(echo "$acc - 0.5 + $d" | bc)
+            done
+            ffmpeg -loglevel error -y "${args[@]}" -f lavfi -i anullsrc=r=44100:cl=stereo \
+              -filter_complex "${fl%;}" -map "[$last]" -map $n:a -shortest \
+              -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p -r 30 -c:a aac -b:a 128k -movflags +faststart \
+              "out/reels/$id.mp4"
+            echo "  reel: $(ffprobe -v error -show_entries format=duration -of csv=p=0 out/reels/$id.mp4)s"
+          done
+      - name: Publish on the media branch
+        run: |
+          cd out
+          git init -q -b media
+          git config user.name "tripshare-bot"; git config user.email "bot@users.noreply.github.com"
+          git add -A && git commit -qm "Carousel slides and Reels"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" media
+          echo "Published."

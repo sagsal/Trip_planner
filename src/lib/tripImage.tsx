@@ -14,10 +14,10 @@ import { daysFromDates, monthYear } from '@/lib/dates';
  * Fonts: IBM Plex Serif and Mono (SIL Open Font License, see src/assets/fonts/OFL.txt).
  */
 
-const PAPER = '#F8F6F1', INK = '#13212B', QUIET = '#5B6A73', RULE = '#E2DDD5', TEAL = '#1F6F78';
+export const PAPER = '#F8F6F1', INK = '#13212B', QUIET = '#5B6A73', RULE = '#E2DDD5', TEAL = '#1F6F78';
 
 let fonts: { serif: Buffer; mono: Buffer } | null = null;
-function loadFonts() {
+export function loadFonts() {
   if (!fonts) {
     const dir = path.join(process.cwd(), 'src', 'assets', 'fonts');
     fonts = { serif: fs.readFileSync(path.join(dir, 'IBMPlexSerif-Regular.ttf')), mono: fs.readFileSync(path.join(dir, 'IBMPlexMono-Regular.ttf')) };
@@ -25,7 +25,7 @@ function loadFonts() {
   return fonts;
 }
 
-function list(json: unknown): string[] {
+export function list(json: unknown): string[] {
   try {
     let v: any = typeof json === 'string' ? JSON.parse(json) : json;
     if (typeof v === 'string') v = JSON.parse(v);
@@ -36,7 +36,7 @@ function list(json: unknown): string[] {
 }
 
 /** The cover photo as a data URL (fetched from this server for our own photo links), or null */
-async function photo(url: string | null | undefined, width: number): Promise<string | null> {
+export async function photo(url: string | null | undefined, width: number): Promise<string | null> {
   if (!url) return null;
   let u = url;
   if (u.includes('/api/places/photo') && !/[?&]w=/.test(u)) u += `${u.includes('?') ? '&' : '?'}w=${width}`;
@@ -56,8 +56,8 @@ async function photo(url: string | null | undefined, width: number): Promise<str
   }
 }
 
-const CACHE_DIR = path.join(os.tmpdir(), 'tripshare-og');
-const HEADERS = { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' };
+export const CACHE_DIR = path.join(os.tmpdir(), 'tripshare-og');
+export const HEADERS = { 'Content-Type': 'image/png', 'Cache-Control': 'public, max-age=86400, s-maxage=86400' };
 
 /**
  * The trip's picture as a PNG response. Each picture is drawn once per version of the trip and kept on disk,
@@ -288,6 +288,11 @@ const ASKS: Record<string, { kicker: string; head: string; sub: string }> = {
     kicker: 'FOUNDING CONTRIBUTORS',
     head: 'Be one of the first 50',
     sub: 'Share one trip you’ve taken and help build the largest database of real itineraries from actual trips.',
+  },
+  'blank-page': {
+    kicker: 'PLANNING A TRIP?',
+    head: 'Don’t start from a blank page.',
+    sub: 'Real trips from real travelers, day by day: where they stayed, what they ate and what they explored. Borrow what worked.',
   },
   'why': {
     kicker: 'WHY TRIPSHARE',

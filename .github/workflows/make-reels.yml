@@ -51,7 +51,7 @@ jobs:
               last="x$i"; acc=$(echo "$acc - 0.5 + $d" | bc)
             done
             ffmpeg -loglevel error -y "${args[@]}" -f lavfi -i anullsrc=r=44100:cl=stereo \
-              -filter_complex "${fl%;}" -map "[$last]" -map $n:a -shortest \
+              -filter_complex "${fl%;}" -map "[$last]" -map $n:a -t $acc \
               -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p -r 30 -c:a aac -b:a 128k -movflags +faststart \
               "out/reels/$id.mp4"
             echo "  reel: $(ffprobe -v error -show_entries format=duration -of csv=p=0 out/reels/$id.mp4)s"

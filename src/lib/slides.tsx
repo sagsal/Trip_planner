@@ -73,7 +73,7 @@ async function load(id: string) {
     const c = cities[0];
     const dayNums = Array.from(new Set([...c.restaurants, ...c.activities].map((p) => p.dayNumber).filter((d): d is number => !!d))).sort((a, b) => a - b);
     if (dayNums.length >= 2) {
-      units = dayNums.slice(0, 8).map((d) => unitOf(c.name, `DAY ${d}`, d === dayNums[0] ? c.hotels : [], c.restaurants.filter((p) => p.dayNumber === d), c.activities.filter((p) => p.dayNumber === d)));
+      units = dayNums.slice(0, 8).map((d) => unitOf(`Day ${d}`, `${c.name.toUpperCase()} · DAY ${d}${days ? ` OF ${days}` : ''}`, d === dayNums[0] ? c.hotels : [], c.restaurants.filter((p) => p.dayNumber === d), c.activities.filter((p) => p.dayNumber === d)));
     } else {
       units = [unitOf(c.name, days ? `${days} DAYS` : 'THE STAY', c.hotels, c.restaurants, c.activities)];
     }
@@ -92,7 +92,7 @@ export async function slideResponse(id: string, n: number, reel: boolean): Promi
   const d = await load(id);
   if (!d || !Number.isInteger(n) || n < 0 || n >= d.count) return new Response('Not found', { status: 404 });
   const { t, units, days } = d;
-  const file = path.join(CACHE_DIR, `${id}-slide2-${n}${reel ? '-r' : ''}-${t.updatedAt.getTime()}.png`);
+  const file = path.join(CACHE_DIR, `${id}-slide3-${n}${reel ? '-r' : ''}-${t.updatedAt.getTime()}.png`);
   try {
     const buf = await fs.promises.readFile(file);
     return new Response(new Uint8Array(buf), { headers: HEADERS });
@@ -105,7 +105,7 @@ export async function slideResponse(id: string, n: number, reel: boolean): Promi
   ];
   const country = list(t.countries).join(' · ');
   const kicker = [country, days ? `${days} days` : '', t.tripType || ''].filter(Boolean).join(' · ').toUpperCase();
-  const route = units.length >= 2 && units[0].name !== units[1].name ? units.map((u) => u.name).join(' → ') : '';
+  const route = units.length >= 2 && !/^Day \d/.test(units[0].name) ? units.map((u) => u.name).join(' → ') : '';
   const title = fit(t.title, 70);
   const footer = (left: string) => (
     <div style={{ display: 'flex', justifyContent: 'space-between', borderTop: `1px solid ${RULE}`, paddingTop: 22, fontFamily: 'Mono', fontSize: 24, letterSpacing: 3 }}>
@@ -152,23 +152,26 @@ export async function slideResponse(id: string, n: number, reel: boolean): Promi
     const img = await photo(u.image, 1080);
     const rows: [string, string[]][] = [['STAYED', u.stayed], ['ATE', u.ate], ['DID', u.did]];
     const shown = u.quote && /^[a-z]/.test(u.quote) ? `…${u.quote}` : u.quote;
+    // Fewer lines of text, more photo
+    const lines = u.stayed.length + u.ate.length + u.did.length + (shown ? 2 : 0);
+    const photoH = lines <= 3 ? 780 : lines <= 5 ? 680 : 590;
     body = (
       <div style={{ width: 1080, height: 1350, display: 'flex', flexDirection: 'column', background: PAPER, color: INK }}>
-        <div style={{ display: 'flex', borderBottom: `2px solid ${INK}` }}>{pic(img, 560, u.name)}</div>
+        <div style={{ display: 'flex', borderBottom: `2px solid ${INK}` }}>{pic(img, photoH, u.name)}</div>
         <div style={{ display: 'flex', flexDirection: 'column', flexGrow: 1, padding: '36px 64px 40px' }}>
           <div style={{ display: 'flex', fontFamily: 'Mono', fontSize: 24, letterSpacing: 3, color: TEAL }}>{u.label}</div>
-          <div style={{ display: 'flex', fontFamily: 'Serif', fontSize: 64, lineHeight: 1.05, marginTop: 12 }}>{fit(u.name, 28)}</div>
+          <div style={{ display: 'flex', fontFamily: 'Serif', fontSize: 72, lineHeight: 1.05, marginTop: 12 }}>{fit(u.name, 26)}</div>
           <div style={{ display: 'flex', flexDirection: 'column', marginTop: 22 }}>
             {rows.filter(([, v]) => v.length).map(([k, v]) => (
               <div key={k} style={{ display: 'flex', borderTop: `1px solid ${RULE}`, padding: '14px 0' }}>
                 <div style={{ display: 'flex', width: 150, fontFamily: 'Mono', fontSize: 22, letterSpacing: 3, color: QUIET, paddingTop: 6 }}>{k}</div>
                 <div style={{ display: 'flex', flexDirection: 'column', flex: 1 }}>
-                  {v.map((x) => <div key={x} style={{ display: 'flex', fontFamily: 'Serif', fontSize: 32, lineHeight: 1.25 }}>{fit(x, 44)}</div>)}
+                  {v.map((x) => <div key={x} style={{ display: 'flex', fontFamily: 'Serif', fontSize: 36, lineHeight: 1.25 }}>{fit(x, 40)}</div>)}
                 </div>
               </div>
             ))}
           </div>
-          {shown && <div style={{ display: 'flex', fontFamily: 'Serif', fontSize: 30, lineHeight: 1.3, color: TEAL, marginTop: 14 }}>{`“${shown}”`}</div>}
+          {shown && <div style={{ display: 'flex', fontFamily: 'Serif', fontSize: 36, lineHeight: 1.3, color: TEAL, marginTop: 16 }}>{`“${shown}”`}</div>}
           <div style={{ display: 'flex', flexGrow: 1 }} />
           {footer(n < d.count - 2 ? 'SWIPE →' : 'ONE MORE →')}
         </div>

@@ -2,11 +2,12 @@ import { useCallback, useState } from 'react';
 import { ScrollView, View, Text, Switch, StyleSheet, Alert, Linking } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import * as Location from 'expo-location';
-import * as WebBrowser from 'expo-web-browser';
-import { getMember, signOut, type Member } from '../lib/api';
+import { getMember, type Member } from '../lib/api';
 import { loadTrip, updateTrip, resetTrip, parseLocal, type TripState } from '../lib/store';
 import { startRecording, pauseRecording, isRecording, clearLog } from '../lib/tracker';
-import { C, SITE } from '../lib/theme';
+import { C } from '../lib/theme';
+import Storage from 'expo-sqlite/kv-store';
+import { ONBOARDED } from '../lib/onboarding';
 import { Button, Card, H1, Body, Kicker, Note } from '../components/ui';
 
 const nice = (t: string) => parseLocal(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
@@ -24,7 +25,13 @@ export default function Home() {
       getMember().then((m) => {
         if (!alive) return;
         if (!m) router.replace('/login');
-        else setMember(m);
+        else {
+          setMember(m);
+          // First time: explain what the app records before iPhone asks for location and photos
+          let seen = false;
+          try { seen = Storage.getItemSync(ONBOARDED) === '1'; } catch {}
+          if (!seen) router.push('/welcome');
+        }
       });
       setTrip(loadTrip());
       isRecording().then((r) => alive && setRecording(r));
@@ -133,8 +140,9 @@ export default function Home() {
       </Card>
 
       <View style={{ marginTop: 6 }}>
-        <Button kind="link" label="OPEN TRIPSHARE.ORG (MY TRIPS, FIND A TRIP)" onPress={() => WebBrowser.openBrowserAsync(`${SITE}/account`)} />
-        <Button kind="link" label="SIGN OUT" onPress={async () => { await signOut(); router.replace('/login'); }} />
+        <Button kind="link" label="BROWSE TRIPS OTHERS HAVE SHARED" onPress={() => router.push('/browse')} />
+        <Button kind="link" label="HOW TRIPSHARE WORKS" onPress={() => router.push('/welcome')} />
+        <Button kind="link" label="YOUR ACCOUNT" onPress={() => router.push('/account')} />
       </View>
     </ScrollView>
   );

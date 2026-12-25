@@ -39,7 +39,7 @@ export default function Login() {
         {!!error && <Text style={s.error}>{error}</Text>}
         <Button label="SIGN IN" onPress={go} busy={busy} style={{ marginTop: 8 }} />
         <View style={{ marginTop: 18 }}>
-          <Button kind="link" label="NEW TO TRIPSHARE? CREATE AN ACCOUNT" onPress={() => WebBrowser.openBrowserAsync(`${SITE}/register`)} />
+          <Button kind="link" label="NEW TO TRIPSHARE? CREATE AN ACCOUNT" onPress={() => router.push('/signup')} />
           <Button kind="link" label="FORGOT YOUR PASSWORD?" onPress={() => WebBrowser.openBrowserAsync(`${SITE}/login`)} />
         </View>
       </ScrollView>

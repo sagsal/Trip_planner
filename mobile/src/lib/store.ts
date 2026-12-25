@@ -45,6 +45,8 @@ export interface Stop {
   kind?: Kind;
   review?: string;
   rating?: number;
+  /** One of your own photos (an iPhone photo-library id) to show for this place instead of Google's */
+  myPhoto?: string;
 }
 
 /** Where you are right now, while recording (not yet a stop) */

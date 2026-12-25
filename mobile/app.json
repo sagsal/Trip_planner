@@ -2,7 +2,7 @@
   "expo": {
     "name": "tripshare",
     "slug": "tripshare",
-    "version": "1.0.0",
+    "version": "1.0.1",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "scheme": "tripshare",
@@ -51,7 +51,7 @@
       [
         "expo-media-library",
         {
-          "photosPermission": "tripshare reads when and where your trip photos were taken to build your itinerary. Your photos are not uploaded.",
+          "photosPermission": "tripshare reads when and where your trip photos were taken to build your itinerary, and shows you the photos from each place so you can add your favourites. Only the photos you pick are uploaded.",
           "savePhotosPermission": false
         }
       ],

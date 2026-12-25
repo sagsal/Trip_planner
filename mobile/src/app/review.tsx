@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ScrollView, View, Text, TextInput, Pressable, StyleSheet, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
@@ -8,6 +8,7 @@ import { loadTrip, updateTrip, chosen, parseLocal, type Stop, type Kind, type Pl
 import { findLegs, MODES, modeOf, type Leg } from '../lib/legs';
 import { matchStops, needsMatch } from '../lib/match';
 import { PlaceSearch } from '../components/PlaceSearch';
+import { photoAccess, photosAt, photoUri, uploadMyPhoto, type MyPhoto } from '../lib/myPhotos';
 import { includeCurrentSpot } from '../lib/tracker';
 import { C, SITE } from '../lib/theme';
 import { Button, Note, Kicker } from '../components/ui';
@@ -28,6 +29,16 @@ export default function Review() {
   const [saving, setSaving] = useState<'' | 'draft' | 'publish'>('');
   const [openOptions, setOpenOptions] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
+  // Your own photos: whether the app may look at them, and where the ones you picked are on the phone
+  const [access, setAccess] = useState<'yes' | 'no' | 'ask'>('ask');
+  const [myUris, setMyUris] = useState<Record<string, string>>({});
+  useEffect(() => { photoAccess().then(setAccess); }, []);
+  useEffect(() => {
+    if (access !== 'yes') return;
+    for (const x of stops) {
+      if (x.myPhoto && !myUris[x.myPhoto]) photoUri(x.myPhoto).then((u) => u && setMyUris((m) => ({ ...m, [x.myPhoto!]: u })));
+    }
+  }, [stops, access]); // eslint-disable-line react-hooks/exhaustive-deps
   // A place the app missed: added to that day by searching its name
   const addPlace = (day: string, near: Stop, o: PlaceOption) => setTrip(updateTrip((t) => {
     const later = t.stops.filter((x) => x.start.slice(0, 10) === day).map((x) => x.end).sort().pop() || `${day}T12:00:00`;
@@ -88,17 +99,30 @@ export default function Review() {
     setSaving(publish ? 'publish' : 'draft');
     setMessage('');
     try {
+      // Your own photos first: shrunk to web size and uploaded (a photo that fails keeps Google's)
+      const own: Record<string, string> = {};
+      const mine = places.filter((x) => x.myPhoto);
+      let failed = 0;
+      for (let k = 0; k < mine.length; k++) {
+        setMessage(`Uploading your photos ${k + 1} of ${mine.length}…`);
+        try { own[mine[k].id] = await uploadMyPhoto(mine[k].myPhoto!); } catch (e) {
+          if (e instanceof ApiError && e.signIn) throw e;
+          failed++;
+        }
+      }
+      setMessage(failed ? `${failed} photo${failed > 1 ? 's' : ''} couldn’t be uploaded; Google’s photo is used there.` : '');
       // tripshare groups your places into cities and days
       const { trip: built } = await api<{ trip: any }>('/api/app/build', {
         items: places.map((s) => {
           const p = chosen(s)!;
-          return { lat: p.lat, lng: p.lng, start: s.start, end: s.end, kind: s.kind || p.kind, review: s.review || '', rating: s.rating || 0, city: p.city || s.city, country: p.country || s.country, place: p };
+          const place = own[s.id] ? { ...p, photo: own[s.id] } : p;
+          return { lat: p.lat, lng: p.lng, start: s.start, end: s.end, kind: s.kind || p.kind, review: s.review || '', rating: s.rating || 0, city: p.city || s.city, country: p.country || s.country, place };
         }),
         legs: legs.filter((l) => !l.removed).map((l) => ({ mode: l.mode, from: l.from, to: l.to, operator: l.operator, flightNumber: l.mode === 'flight' ? l.flightNumber : '', details: l.details, at: l.at })),
       });
       const cities = built.cities || [];
       const countries = Array.from(new Set(cities.map((c: any) => c.country).filter(Boolean)));
-      const cover = places.map((s) => chosen(s)?.photo).find((p) => p && p.startsWith('/api/places/photo?')) || null;
+      const cover = places.map((x) => own[x.id]).find(Boolean) || places.map((s) => chosen(s)?.photo).find((p) => p && p.startsWith('/api/places/photo?')) || null;
       const res = await api<{ trip?: { id: string }; id?: string }>('/api/trips', {
         title: (title.trim() || built.title || 'My trip').slice(0, 120),
         description: '',
@@ -166,7 +190,8 @@ export default function Review() {
               return (
                 <View key={stop.id} style={[s.card, out && { opacity: 0.55 }]}>
                   <View style={{ flexDirection: 'row' }}>
-                    {p.photo ? <Image source={{ uri: `${SITE}${p.photo}` }} style={s.photo} contentFit="cover" /> : <View style={[s.photo, { backgroundColor: C.line }]} />}
+                    {stop.myPhoto && myUris[stop.myPhoto] ? <Image source={{ uri: myUris[stop.myPhoto] }} style={s.photo} contentFit="cover" />
+                      : p.photo ? <Image source={{ uri: p.photo.startsWith('http') ? p.photo : `${SITE}${p.photo}` }} style={s.photo} contentFit="cover" /> : <View style={[s.photo, { backgroundColor: C.line }]} />}
                     <View style={{ flex: 1, marginLeft: 12 }}>
                       <Text style={s.name}>{p.name}</Text>
                       <Text style={s.meta}>{timeLabel(stop.start)}{stop.end && stop.end !== stop.start ? `–${timeLabel(stop.end)}` : ""}{p.city ? ` · ${p.city}` : ''}</Text>
@@ -219,6 +244,15 @@ export default function Review() {
                         multiline
                         defaultValue={stop.review || ''}
                         onEndEditing={(e) => change(stop.id, (x) => { x.review = e.nativeEvent.text; })}
+                      />
+                      <MyPhotosRow
+                        stop={stop}
+                        access={access}
+                        allow={async () => setAccess(await photoAccess(true))}
+                        onPick={(ph) => {
+                          change(stop.id, (x) => { x.myPhoto = x.myPhoto === ph.id ? undefined : ph.id; });
+                          setMyUris((m) => ({ ...m, [ph.id]: ph.uri }));
+                        }}
                       />
                     </>
                   )}
@@ -279,6 +313,32 @@ export default function Review() {
   );
 }
 
+/** The photos you took at a place: tap one to use it on your trip instead of Google's */
+function MyPhotosRow({ stop, access, allow, onPick }: { stop: Stop; access: 'yes' | 'no' | 'ask'; allow: () => void; onPick: (p: MyPhoto) => void }) {
+  const [found, setFound] = useState<MyPhoto[] | null>(null);
+  useEffect(() => {
+    if (access !== 'yes') return;
+    let alive = true;
+    photosAt(stop).then((f) => alive && setFound(f)).catch(() => alive && setFound([]));
+    return () => { alive = false; };
+  }, [access, stop.start, stop.end]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (access === 'no') return null;
+  if (access === 'ask') return <Pressable onPress={allow} hitSlop={6}><Text style={[s.toggle, { color: C.teal, marginTop: 10 }]}>SHOW MY PHOTOS FROM HERE</Text></Pressable>;
+  if (!found?.length) return null;
+  return (
+    <View style={{ marginTop: 12 }}>
+      <Text style={s.photosLabel}>{stop.myPhoto ? 'YOUR PHOTO WILL BE SHOWN · TAP IT AGAIN TO UNDO' : 'YOUR PHOTOS FROM HERE · TAP ONE TO USE IT'}</Text>
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6 }}>
+        {found.map((ph) => (
+          <Pressable key={ph.id} onPress={() => onPick(ph)} accessibilityLabel="Use this photo">
+            <Image source={{ uri: ph.uri }} style={[s.thumb, stop.myPhoto === ph.id && s.thumbOn]} contentFit="cover" recyclingKey={ph.id} />
+          </Pressable>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}
+
 /** A flight or drive between two places: what it was, who with, and any tips */
 function LegCard({ leg, change }: { leg: Leg; change: (f: (e: LegEdit) => void) => void }) {
   const m = modeOf(leg.mode);
@@ -335,6 +395,9 @@ function LegCard({ leg, change }: { leg: Leg; change: (f: (e: LegEdit) => void) 
 }
 
 const s = StyleSheet.create({
+  photosLabel: { fontFamily: 'Menlo', fontSize: 10, letterSpacing: 1, color: C.quiet, marginBottom: 6 },
+  thumb: { width: 64, height: 64, borderWidth: 2, borderColor: 'transparent' },
+  thumbOn: { borderColor: C.teal, borderWidth: 3 },
   removedRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingVertical: 10, borderBottomWidth: 1, borderBottomColor: C.line },
   removedName: { flex: 1, fontSize: 14, color: C.quiet },
   leg: { borderLeftWidth: 3, borderLeftColor: C.teal, backgroundColor: C.paper, paddingVertical: 10, paddingLeft: 14, paddingRight: 4, marginBottom: 12 },

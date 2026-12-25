@@ -36,25 +36,9 @@ jobs:
               curl -sf --retry 3 -o "work/$id/$i.png" "https://tripshare.org/og/slide/$id/$i.png?f=reel"
               i=$((i+1))
             done
-            # Each frame 3 s (cover and last 3.5 s), with a 0.5 s crossfade and a slow push-in
-            args=(); fl=""; prev=""; off=0
-            for i in $(seq 0 $((n-1))); do
-              d=3; { [ $i -eq 0 ] || [ $i -eq $((n-1)) ]; } && d=3.5
-              args+=(-loop 1 -t $d -i "work/$id/$i.png")
-              fl="$fl[$i:v]scale=1188:2112,zoompan=z='min(1+0.0008*on,1.08)':x='iw/2-(iw/zoom/2)':y='ih/2-(ih/zoom/2)':d=1:s=1080x1920:fps=30,setsar=1,format=yuv420p,trim=duration=$d,setpts=PTS-STARTPTS[v$i];"
-            done
-            last="v0"; acc=3.5
-            for i in $(seq 1 $((n-1))); do
-              d=3; [ $i -eq $((n-1)) ] && d=3.5
-              off=$(echo "$acc - 0.5" | bc)
-              fl="$fl[$last][v$i]xfade=transition=fade:duration=0.5:offset=$off[x$i];"
-              last="x$i"; acc=$(echo "$acc - 0.5 + $d" | bc)
-            done
-            ffmpeg -loglevel error -y "${args[@]}" -f lavfi -i anullsrc=r=44100:cl=stereo \
-              -filter_complex "${fl%;}" -map "[$last]" -map $n:a -t $acc \
-              -c:v libx264 -preset veryfast -crf 20 -pix_fmt yuv420p -r 30 -c:a aac -b:a 128k -movflags +faststart \
-              "out/reels/$id.mp4"
-            echo "  reel: $(ffprobe -v error -show_entries format=duration -of csv=p=0 out/reels/$id.mp4)s"
+            # Each frame 3 s (cover and last 3.5 s), a slow push-in and a 0.5 s crossfade
+            bash .github/media/reel.sh "work/$id" "out/reels/$id.mp4" >/dev/null
+            echo "  reel: $(ffprobe -v error -select_streams v -show_entries stream=duration -of csv=p=0 out/reels/$id.mp4)s"
           done
       - name: Publish on the media branch
         run: |

@@ -33,12 +33,6 @@ export default function Review() {
   const [access, setAccess] = useState<'yes' | 'no' | 'ask'>('ask');
   const [myUris, setMyUris] = useState<Record<string, string>>({});
   useEffect(() => { photoAccess().then(setAccess); }, []);
-  useEffect(() => {
-    if (access !== 'yes') return;
-    for (const x of stops) {
-      if (x.myPhoto && !myUris[x.myPhoto]) photoUri(x.myPhoto).then((u) => u && setMyUris((m) => ({ ...m, [x.myPhoto!]: u })));
-    }
-  }, [stops, access]); // eslint-disable-line react-hooks/exhaustive-deps
   // A place the app missed: added to that day by searching its name
   const addPlace = (day: string, near: Stop, o: PlaceOption) => setTrip(updateTrip((t) => {
     const later = t.stops.filter((x) => x.start.slice(0, 10) === day).map((x) => x.end).sort().pop() || `${day}T12:00:00`;
@@ -68,6 +62,12 @@ export default function Review() {
 
   const stops = trip.stops.filter((s) => s.options && s.options.length);
   const kept = stops.filter((s) => !s.removed);
+  useEffect(() => {
+    if (access !== 'yes') return;
+    for (const x of stops) {
+      if (x.myPhoto && !myUris[x.myPhoto]) photoUri(x.myPhoto).then((u) => u && setMyUris((m) => ({ ...m, [x.myPhoto!]: u })));
+    }
+  }, [stops, access]); // eslint-disable-line react-hooks/exhaustive-deps
   const removedStops = stops.filter((x) => x.removed && x.options?.length);
   const [showRemoved, setShowRemoved] = useState(false);
   const waiting = trip.stops.filter((s) => !s.options && !s.removed).length;

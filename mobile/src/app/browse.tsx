@@ -66,7 +66,7 @@ export default function Browse() {
           </View>
         </Pressable>
       )}
-      ListFooterComponent={busy ? <ActivityIndicator style={{ marginTop: 20 }} color={C.ink} /> : null}
+      ListFooterComponent={busy ? <ActivityIndicator style={{ marginTop: 20 }} color={C.ink} /> : undefined}
       onEndReached={() => { if (more && !busy) load(q.trim(), page + 1); }}
       onEndReachedThreshold={0.5}
     />

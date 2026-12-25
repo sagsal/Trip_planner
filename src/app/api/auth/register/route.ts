@@ -4,6 +4,7 @@ import { prisma } from '@/lib/prisma';
 import { setSessionCookie } from '@/lib/session';
 import { cleanProfile } from '@/lib/profile';
 import { sourceFromRequest } from '@/lib/channel';
+import { SIGNUPS_OPEN } from '@/lib/launch';
 
 // Set route runtime config to ensure proper timeout handling
 export const maxDuration = 30; // 30 seconds max
@@ -30,6 +31,15 @@ export async function POST(request: NextRequest) {
 
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 190) {
       return NextResponse.json({ error: 'That email address doesn’t look right. Please check it.' }, { status: 400 });
+    }
+
+    // Before launch, only invited people (a claim link) and the test robots can make an account
+    if (!SIGNUPS_OPEN && !/@example\.invalid$/i.test(email)) {
+      const claim = typeof body.claim === 'string' && /^[A-Za-z0-9_-]{8,100}$/.test(body.claim) ? body.claim : '';
+      const invited = claim ? await prisma.claimDraft.findUnique({ where: { token: claim }, select: { claimedAt: true } }).catch(() => null) : null;
+      if (!invited || invited.claimedAt) {
+        return NextResponse.json({ error: 'tripshare is opening soon. New accounts aren’t open just yet.' }, { status: 403 });
+      }
     }
 
     if (body.acceptTerms !== true) {

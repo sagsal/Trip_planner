@@ -5,9 +5,10 @@ import { REGIONS, countriesIn, regionOf } from '@/lib/regions';
 import { AGE_BRACKETS, ALL_COUNTRIES } from '@/lib/profile';
 import { motion } from 'framer-motion';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { User, Mail, Lock, Eye, EyeOff, Plane } from 'lucide-react';
 import LoadingSpinner from '@/components/LoadingSpinner';
+import { SIGNUPS_OPEN } from '@/lib/launch';
 
 function RegisterContent() {
   const [formData, setFormData] = useState({
@@ -68,6 +69,7 @@ function RegisterContent() {
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
+            claim: (/^\/claim\/([A-Za-z0-9_-]+)/.exec(new URLSearchParams(window.location.search).get('next') || '') || [])[1],
             name: formData.name.trim(),
             email: formData.email.trim(),
             password: formData.password,
@@ -339,10 +341,35 @@ function RegisterContent() {
   );
 }
 
+/** Before launch: browsing is open, new accounts are not (except people invited with a claim link) */
+function OpeningSoon() {
+  return (
+    <div className="min-h-screen bg-[#F8F6F1] flex items-center justify-center px-4 py-16">
+      <div className="max-w-md w-full bg-white border border-[#E2DDD5] p-8 text-center">
+        <p className="font-mono text-xs tracking-[0.18em] text-[#1F6F78]">OPENING SOON</p>
+        <h1 className="mt-3 text-3xl font-serif text-[#13212B]">New accounts open shortly</h1>
+        <p className="mt-4 text-[#4A5A66] leading-relaxed">
+          We’re putting the finishing touches on tripshare. Until then you’re welcome to look around and read the trips already shared.
+        </p>
+        <div className="mt-7 flex flex-col gap-3">
+          <Link href="/trips" className="inline-flex justify-center items-center min-h-[48px] px-6 bg-[#13212B] text-[#F8F6F1] font-mono text-xs tracking-[0.1em] hover:bg-[#24394A]">BROWSE TRIPS</Link>
+          <Link href="/login" className="text-sm text-[#1F6F78] hover:text-[#16535A] font-medium">Already have an account? Sign in</Link>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Gate() {
+  const invited = /^\/claim\//.test(useSearchParams().get('next') || '');
+  if (!SIGNUPS_OPEN && !invited) return <OpeningSoon />;
+  return <RegisterContent />;
+}
+
 export default function RegisterPage() {
   return (
     <Suspense fallback={<LoadingSpinner />}>
-      <RegisterContent />
+      <Gate />
     </Suspense>
   );
 }

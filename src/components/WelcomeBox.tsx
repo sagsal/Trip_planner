@@ -1,5 +1,6 @@
 'use client';
 
+import { SIGNUPS_OPEN } from '@/lib/launch';
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
@@ -27,6 +28,7 @@ export default function WelcomeBox() {
   const [open, setOpen] = useState(false);
 
   useEffect(() => {
+    if (!SIGNUPS_OPEN) return; // before launch: nobody can sign up, so no invitation to share
     if (SKIP.some((p) => pathname === p || pathname.startsWith(`${p}/`))) return;
     try {
       if (localStorage.getItem(SEEN_KEY) || localStorage.getItem('user')) return;

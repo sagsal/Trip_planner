@@ -18,6 +18,10 @@ jobs:
           const j = async (r) => { const d = await r.json().catch(() => ({})); return [r.status, d]; };
           let [st, reg] = await j(await fetch(`${SITE}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'App Test', email, password, acceptTerms: true }) }));
           console.log('register', st);
+          const closed = await fetch(`${SITE}/api/auth/register`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: 'Outsider', email: `outsider-${Date.now()}@gmail.com`, password: 'testpass123', acceptTerms: true }) });
+          console.log('sign-ups paused (expect 403):', closed.status);
+          const page = await (await fetch(`${SITE}/register`)).text();
+          console.log('register page says opening soon:', /OPENING SOON/.test(page));
           let [ls, login] = await j(await fetch(`${SITE}/api/auth/login`, { method: 'POST', headers: { 'Content-Type': 'application/json', 'x-tripshare-app': '1' }, body: JSON.stringify({ email, password }) }));
           console.log('login', ls, 'token', login.token ? 'yes' : 'NO');
           const H = { 'Content-Type': 'application/json', 'x-tripshare-app': '1', Authorization: `Bearer ${login.token}` };

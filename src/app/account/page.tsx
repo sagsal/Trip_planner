@@ -1,5 +1,6 @@
 'use client';
 
+import DeleteAccount from '@/components/DeleteAccount';
 import { useState, useEffect, Suspense } from 'react';
 import type { ReactNode } from 'react';
 import Link from 'next/link';
@@ -728,6 +729,7 @@ function AccountContent() {
             ))}
             <Link href="/trips" className={`inline-block pt-3 ${LINK}`}>BROWSE ALL TRIPS →</Link>
           </section>
+          <DeleteAccount />
         </aside>
       </div>
     </div>

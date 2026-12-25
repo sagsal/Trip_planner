@@ -2,7 +2,7 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 export const CONTACT_EMAIL = 'hello@tripshare.org';
-export const POLICY_DATE = 'November 18, 2026';
+export const POLICY_DATE = 'December 24, 2026';
 
 export function LegalPage({ title, intro, children }: { title: string; intro: ReactNode; children: ReactNode }) {
   return (

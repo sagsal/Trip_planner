@@ -8,7 +8,7 @@ export default function PrivacyPage() {
       title="Privacy Policy"
       intro={
         <p>
-          tripshare (tripshare.org) is a place to share the details of your trips and plan new ones from other travelers’ itineraries.
+          tripshare (tripshare.org and the tripshare app for iPhone) is a place to share the details of your trips and plan new ones from other travelers’ itineraries.
           This policy explains what information we collect, how we use it, who we share it with, and the choices you have.
           Questions? Email <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.
         </p>
@@ -21,9 +21,22 @@ export default function PrivacyPage() {
           <li><b>About you (optional):</b> the region and country you’re from and your age bracket, if you choose to give them.</li>
           <li><b>What you add:</b> your trips (countries, cities, month and year, number of days, flights, hotels, restaurants, activities, ratings, reviews, notes and links), My plans (planned trips and saved places), and comments you post in Advice.</li>
           <li><b>What you type into AI features:</b> for example a description in “Describe it”, a question to the trip finder, a request to Fill with AI, or notes you import.</li>
+          <li><b>In the tripshare app:</b> see “The tripshare app” below for what the app does with your location and photos.</li>
           <li><b>Technical information:</b> a sign-in cookie that keeps you signed in, small settings saved in your browser (such as tour progress or a closed announcement), and standard server logs (such as IP address, browser type and time of a request) used for security and fixing problems.</li>
         </ul>
         <p>We don’t use advertising trackers, and we don’t sell your information.</p>
+      </section>
+
+      <section>
+        <h2>The tripshare app</h2>
+        <ul>
+          <li><b>Location, only while you record a trip.</b> When you tap Start, the app uses your phone’s location to notice the places where you stop. With your permission (“Always”), it keeps doing this while the app is closed, until you pause or delete the trip. It doesn’t record anything near the home you set, or when you haven’t started a trip.</li>
+          <li><b>Your location stays on your phone.</b> The record of where you went is kept on your phone. To suggest the name of a place where you stopped, the app sends that stop’s position and time to our server, which looks up nearby places with Google Places. These lookups aren’t saved with your account, and nothing appears on tripshare until you review your trip and choose to save or publish it.</li>
+          <li><b>Photos, only if you allow it.</b> If you give the app access to your photos, it reads when and where your photos were taken to build a trip and to show you the photos from each place. Photos stay on your phone unless you pick one to add to a place. A photo you pick is reduced in size and uploaded, and it is shown with that place on your trip (publicly, if you publish the trip).</li>
+          <li><b>Notifications</b> (if you turn them on) are created on your phone to ask whether to add a place; they are not sent through our servers.</li>
+          <li><b>Recording log.</b> The app keeps a short log of the spots it noticed, on your phone only, so you can see why a place was or wasn’t picked up. You can clear it at any time.</li>
+          <li>You can pause recording, delete a trip and its places from your phone, or turn off location and photo access in your iPhone’s Settings at any time.</li>
+        </ul>
       </section>
 
       <section>
@@ -77,7 +90,8 @@ export default function PrivacyPage() {
         <ul>
           <li>You can edit or delete your trips and plans at any time.</li>
           <li>You can unsubscribe from our emails using the link in any of them.</li>
-          <li>You can ask us for a copy of your information, to correct it, or to delete your account and everything in it, by emailing <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</li>
+          <li>You can delete your account and everything in it yourself (on tripshare.org: your account page → Delete my account; in the app: Your account → Delete account), or ask us to by emailing <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</li>
+          <li>You can ask us for a copy of your information or to correct it by emailing <a href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</a>.</li>
           <li>Depending on where you live (for example the EU, the UK or California), you may have further rights, such as objecting to certain uses of your information or complaining to your local data protection authority. We will respect them.</li>
         </ul>
       </section>

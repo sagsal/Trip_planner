@@ -1,0 +1,41 @@
+name: Test app account features
+
+# Signs up a throwaway robot account (…@example.invalid) the way the app does, tries Browse, a photo
+# upload and deleting the account. Prints statuses only.
+on:
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run
+        run: |
+          cat > t.mjs <<'EOF'
+          const SITE = 'https://tripshare.org';
+          const email = `screenshot-bot-acct-${Date.now()}@example.invalid`, password = 'Acct-' + Math.random().toString(36).slice(2) + '9!';
+          const j = async (r) => { const d = await r.json().catch(() => ({})); return [r.status, d]; };
+          const A = { 'Content-Type': 'application/json', 'x-tripshare-app': '1' };
+          const [rs, reg] = await j(await fetch(`${SITE}/api/auth/register`, { method: 'POST', headers: A, body: JSON.stringify({ name: 'Acct Test', email, password, acceptTerms: true }) }));
+          console.log('sign up from app:', rs, 'token', reg.token ? 'yes' : 'NO');
+          const H = { ...A, Authorization: `Bearer ${reg.token}` };
+          const [bs, br] = await j(await fetch(`${SITE}/api/app/trips?q=japan`));
+          console.log('browse:', bs, (br.trips || []).length, 'trips, first:', br.trips?.[0]?.title, '| days', br.trips?.[0]?.days, '| cover', br.trips?.[0]?.cover ? 'yes' : 'no');
+          const jpg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(400, 1), Buffer.from([0xff, 0xd9])]);
+          const form = new FormData(); form.append('photo', new Blob([jpg], { type: 'image/jpeg' }), 'photo.jpg');
+          const [us, up] = await j(await fetch(`${SITE}/api/app/photo`, { method: 'POST', headers: { 'x-tripshare-app': '1', Authorization: `Bearer ${reg.token}` }, body: form }));
+          console.log('photo upload:', us, up.error || (up.url ? 'url ok' : ''));
+          if (up.url) { const g = await fetch(up.url); console.log('photo served:', g.status, g.headers.get('content-type'), (await g.arrayBuffer()).byteLength, 'bytes'); }
+          const [n0] = await j(await fetch(`${SITE}/api/app/photo`, { method: 'POST', body: form }));
+          console.log('upload without sign-in (expect 401):', n0);
+          const [d1, e1] = await j(await fetch(`${SITE}/api/account/delete`, { method: 'POST', headers: H, body: JSON.stringify({ password: 'wrong' }) }));
+          console.log('delete with wrong password (expect 403):', d1, e1.error || '');
+          const [d2] = await j(await fetch(`${SITE}/api/account/delete`, { method: 'POST', headers: H, body: JSON.stringify({ password }) }));
+          console.log('delete with right password (expect 200):', d2);
+          const [l] = await j(await fetch(`${SITE}/api/auth/login`, { method: 'POST', headers: A, body: JSON.stringify({ email, password }) }));
+          console.log('sign in after delete (expect 401/400):', l);
+          EOF
+          node t.mjs

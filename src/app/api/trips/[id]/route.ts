@@ -528,7 +528,7 @@ export async function PUT(
     const coverUpdate =
       coverImageUrl === undefined
         ? {}
-        : { coverImageUrl: typeof coverImageUrl === 'string' && coverImageUrl.startsWith('/api/places/photo?') ? coverImageUrl : null };
+        : { coverImageUrl: typeof coverImageUrl === 'string' && (coverImageUrl.startsWith('/api/places/photo?') || /^https:\/\/tripshare\.org\/p\/[a-z0-9]+\.jpg$/.test(coverImageUrl)) ? coverImageUrl : null };
 
     // Validate required fields - for shared trips, dates are required
     if (!title || !countries) {

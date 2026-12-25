@@ -385,7 +385,7 @@ export async function POST(request: NextRequest) {
     
     const { title, description, startDate, endDate, countries, cities, citiesData, userId, userName, userEmail, isDraft, coverImageUrl, region, travelInfo, tripType } = body;
     // Only accept cover photos served by this site's own photo route
-    const safeCover = typeof coverImageUrl === 'string' && coverImageUrl.startsWith('/api/places/photo?') ? coverImageUrl : null;
+    const safeCover = typeof coverImageUrl === 'string' && (coverImageUrl.startsWith('/api/places/photo?') || /^https:\/\/tripshare\.org\/p\/[a-z0-9]+\.jpg$/.test(coverImageUrl)) ? coverImageUrl : null;
     
     console.log('Extracted values:', {
       title: title ? `${title.substring(0, 50)}...` : 'missing',

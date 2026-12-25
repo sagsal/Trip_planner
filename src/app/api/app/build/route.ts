@@ -28,7 +28,7 @@ export async function POST(request: NextRequest) {
       const p = it?.place || {};
       const name = text(p.name, 200);
       if (!Number.isFinite(lat) || !Number.isFinite(lng) || !name) return null;
-      const photo = typeof p.photo === 'string' && p.photo.startsWith('/api/places/photo?') ? p.photo : null;
+      const photo = typeof p.photo === 'string' && (p.photo.startsWith('/api/places/photo?') || /^https:\/\/tripshare\.org\/p\/[a-z0-9]+\.jpg$/.test(p.photo)) ? p.photo : null; // Google's photo, or the member's own
       const maps = typeof p.maps === 'string' && /^https:\/\//.test(p.maps) ? p.maps : '';
       const kind = KINDS.includes(it?.kind) ? (it.kind as Kind) : undefined;
       const rating = Math.max(0, Math.min(5, Math.round(Number(it?.rating) || 0)));

@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import bcrypt from 'bcryptjs';
 import { prisma } from '@/lib/prisma';
-import { setSessionCookie } from '@/lib/session';
+import { setSessionCookie, makeSessionToken } from '@/lib/session';
 import { cleanProfile } from '@/lib/profile';
 import { sourceFromRequest } from '@/lib/channel';
 import { SIGNUPS_OPEN } from '@/lib/launch';
@@ -87,7 +87,9 @@ export async function POST(request: NextRequest) {
     // Return user data (excluding password)
     const { password: _, ...user } = newUser;
 
-    const res = NextResponse.json({ message: 'User created successfully', user }, { status: 201 });
+    // The app gets a sign-in token back, the same as when it signs in
+    const forApp = request.headers.get('x-tripshare-app') === '1';
+    const res = NextResponse.json({ message: 'User created successfully', user, ...(forApp ? { token: makeSessionToken(newUser.id) } : {}) }, { status: 201 });
     setSessionCookie(res, newUser.id);
     return res;
 

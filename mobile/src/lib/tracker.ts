@@ -2,6 +2,7 @@ import * as Location from 'expo-location';
 import * as TaskManager from 'expo-task-manager';
 import * as Notifications from 'expo-notifications';
 import Storage from 'expo-sqlite/kv-store';
+import { startVisits, stopVisits } from '../../modules/tripshare-visits';
 import { loadTrip, saveTrip, updateTrip, localTime, parseLocal, metres, type TripState } from './store';
 
 /*
@@ -222,6 +223,7 @@ const SETTINGS_VERSION = '3';
 /** After an app update: a phone already recording switches to the current settings (no new questions asked) */
 export async function refreshRecording() {
   try {
+    if (loadTrip().active) startVisits(); // also for a trip that began before iPhone visits were used
     // Recording should be on but isn't (the app was swiped away): switch it back on
     if (loadTrip().active && !(await Location.hasStartedLocationUpdatesAsync(TASK))) {
       log('App opened: recording had stopped, switched it back on');
@@ -253,6 +255,7 @@ export async function startRecording(): Promise<StartResult> {
   });
   if (await Location.hasStartedLocationUpdatesAsync(TASK).catch(() => false)) await Location.stopLocationUpdatesAsync(TASK).catch(() => {});
   await Location.startLocationUpdatesAsync(TASK, OPTIONS);
+  startVisits(); // iOS's own visit detection, alongside ours
   log('Recording started');
   // A first position right away, so the place you start from counts
   Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High })
@@ -272,6 +275,7 @@ export async function pauseRecording() {
     closeAnchor(t, localTime());
     t.active = false;
   });
+  stopVisits();
   log('Recording paused');
 }
 

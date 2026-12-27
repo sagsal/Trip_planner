@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ScrollView, View, Text, TextInput, Pressable, StyleSheet, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
@@ -10,6 +10,7 @@ import { matchStops, needsMatch } from '../lib/match';
 import { PlaceSearch } from '../components/PlaceSearch';
 import { photoAccess, photosAt, photoUri, uploadMyPhoto, type MyPhoto } from '../lib/myPhotos';
 import { includeCurrentSpot } from '../lib/tracker';
+import { syncVisits } from '../lib/visits';
 import { C, SITE } from '../lib/theme';
 import { Button, Note, Kicker } from '../components/ui';
 
@@ -45,6 +46,7 @@ export default function Review() {
 
   const match = useCallback(async () => {
     setMessage('');
+    syncVisits(); // places iOS itself saw you visit
     includeCurrentSpot(); // where you are right now (e.g. your hotel) shows before you leave
     if (!needsMatch(loadTrip().stops)) { refresh(); return; }
     setMatching(true);
@@ -72,16 +74,41 @@ export default function Review() {
   const [showRemoved, setShowRemoved] = useState(false);
   const waiting = trip.stops.filter((s) => !s.options && !s.removed).length;
   const changeLeg = (id: string, f: (e: LegEdit) => void) => setTrip(updateTrip((t) => { t.legs = t.legs || {}; const e = t.legs[id] || {}; f(e); t.legs[id] = e; }));
-  const legs = useMemo(() => findLegs(kept, trip.legs), [kept, trip.legs]);
+  // Your photos confirm a stop: short stops with no photos (and nothing you added) wait under "Maybe"
+  const [photoCount, setPhotoCount] = useState<Record<string, number>>({});
+  useEffect(() => {
+    if (access !== 'yes') return;
+    let alive = true;
+    (async () => {
+      for (const x of kept) {
+        if (photoCount[x.id] !== undefined) continue;
+        const n = (await photosAt(x).catch(() => [])).length;
+        if (!alive) return;
+        setPhotoCount((m) => ({ ...m, [x.id]: n }));
+      }
+    })();
+    return () => { alive = false; };
+  }, [kept.length, access]); // eslint-disable-line react-hooks/exhaustive-deps
+  const minutes = (x: Stop) => (parseLocal(x.end || x.start).getTime() - parseLocal(x.start).getTime()) / 60000;
+  const isMaybe = (x: Stop) => {
+    if (x.keep || x.picked || x.added || x.review || x.rating || x.kind || chosen(x)?.transport) return false;
+    if (minutes(x) >= MAYBE_MIN) return false;
+    if (access === 'yes') return photoCount[x.id] === 0; // still checking photos: show it for now
+    return true;
+  };
+  const maybes = kept.filter(isMaybe);
+  const confirmed = kept.filter((x) => !isMaybe(x));
+  const [showMaybe, setShowMaybe] = useState(false);
+  const legs = findLegs(confirmed, trip.legs);
   // Airports and stations you passed through show as part of the journey, not as places
-  const covered = useMemo(() => new Set(legs.flatMap((l) => l.covers)), [legs]);
-  const places = kept.filter((x) => !covered.has(x.id));
+  const covered = new Set(legs.flatMap((l) => l.covers));
+  const places = confirmed.filter((x) => !covered.has(x.id));
   const removedLegs = legs.filter((l) => l.removed);
   type Entry = { leg: Leg; stop?: undefined } | { stop: Stop; leg?: undefined };
-  const days = useMemo(() => {
+  const days = (() => {
     const entries: [string, Entry][] = [
       // Removed places and journeys leave the list (they're kept below under "Removed", to bring back)
-      ...stops.filter((x) => !covered.has(x.id) && !x.removed).map((x) => [`${x.start}1`, { stop: x }] as [string, Entry]),
+      ...places.map((x) => [`${x.start}1`, { stop: x }] as [string, Entry]),
       ...legs.filter((l) => !l.removed).map((l) => [`${l.at}0`, { leg: l }] as [string, Entry]),
     ];
     const m = new Map<string, Entry[]>();
@@ -90,7 +117,7 @@ export default function Review() {
       m.set(d, [...(m.get(d) || []), e]);
     }
     return [...m.entries()];
-  }, [stops, legs, covered]);
+  })();
 
   const saveLock = useRef(false);
   const save = async (publish: boolean) => {
@@ -290,6 +317,18 @@ export default function Review() {
           </View>
         ))}
 
+        {maybes.length > 0 && (
+          <View style={{ marginTop: 14 }}>
+            <Button kind="link" label={`${showMaybe ? 'HIDE' : 'SHOW'} MAYBE (${maybes.length}): SHORT STOPS WITH NO PHOTOS`} onPress={() => setShowMaybe(!showMaybe)} />
+            {showMaybe && maybes.map((x) => (
+              <View key={x.id} style={s.removedRow}>
+                <Text style={s.removedName} numberOfLines={2}>{chosen(x)?.name || 'A place'} · {dayLabel(x.start)} {timeLabel(x.start)} · {Math.max(1, Math.round(minutes(x)))} min</Text>
+                <Pressable onPress={() => change(x.id, (y) => { y.keep = true; })} hitSlop={8}><Text style={[s.toggle, { color: C.teal }]}>ADD</Text></Pressable>
+              </View>
+            ))}
+          </View>
+        )}
+
         {(removedStops.length > 0 || removedLegs.length > 0) && (
           <View style={{ marginTop: 14 }}>
             <Button kind="link" label={`${showRemoved ? 'HIDE' : 'SHOW'} REMOVED (${removedStops.length + removedLegs.length})`} onPress={() => setShowRemoved(!showRemoved)} />
@@ -332,6 +371,9 @@ export default function Review() {
     </KeyboardAvoidingView>
   );
 }
+
+/** Stops shorter than this, with no photos and nothing you added, are only a "Maybe" */
+const MAYBE_MIN = 20;
 
 /** The photos you took at a place: tap one to use it on your trip instead of Google's */
 function MyPhotosRow({ stop, access, allow, onPick }: { stop: Stop; access: 'yes' | 'no' | 'ask'; allow: () => void; onPick: (p: MyPhoto) => void }) {

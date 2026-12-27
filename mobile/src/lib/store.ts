@@ -1,4 +1,5 @@
 import Storage from 'expo-sqlite/kv-store';
+import { clearVisits } from '../../modules/tripshare-visits';
 
 /** A place the website suggested for a stop */
 export interface PlaceOption {
@@ -45,6 +46,10 @@ export interface Stop {
   kind?: Kind;
   review?: string;
   rating?: number;
+  /** iOS itself saw you stay here (more reliable than our own GPS reading) */
+  visit?: boolean;
+  /** You said to keep this short stop (it was under "Maybe") */
+  keep?: boolean;
   /** One of your own photos (an iPhone photo-library id) to show for this place instead of Google's */
   myPhoto?: string;
 }
@@ -68,6 +73,8 @@ export interface TripState {
   /** The trip on tripshare this recording was saved as: saving again updates it instead of making a copy */
   savedId?: string;
   savedPublished?: boolean;
+  /** iPhone visits already turned into stops (by arrival time), so a stop you delete isn't added back */
+  visits?: Record<string, string>;
 }
 
 export type TravelMode = 'flight' | 'car' | 'boat' | 'train' | 'bus';
@@ -99,6 +106,7 @@ export function updateTrip(change: (t: TripState) => void): TripState {
 
 /** Starts a new, empty trip (keeps your settings) */
 export function resetTrip(): TripState {
+  clearVisits();
   const old = loadTrip();
   const t: TripState = { ...EMPTY, notify: old.notify, home: old.home };
   saveTrip(t);

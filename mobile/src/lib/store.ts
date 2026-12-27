@@ -65,6 +65,9 @@ export interface TripState {
   legs?: Record<string, LegEdit>;
   /** When the phone last gave a position (to notice gaps in recording) */
   lastReading?: string;
+  /** The trip on tripshare this recording was saved as: saving again updates it instead of making a copy */
+  savedId?: string;
+  savedPublished?: boolean;
 }
 
 export type TravelMode = 'flight' | 'car' | 'boat' | 'train' | 'bus';

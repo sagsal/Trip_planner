@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { ScrollView, View, Text, TextInput, Pressable, StyleSheet, Alert, KeyboardAvoidingView, Platform } from 'react-native';
 import { router, useFocusEffect } from 'expo-router';
 import { Image } from 'expo-image';
@@ -92,11 +92,14 @@ export default function Review() {
     return [...m.entries()];
   }, [stops, legs, covered]);
 
+  const saveLock = useRef(false);
   const save = async (publish: boolean) => {
+    if (saveLock.current) return; // a second tap while saving would make a copy
     if (!places.length) return Alert.alert('Nothing to save yet', 'Keep at least one place in your trip.');
-    const member = await getMember();
-    if (!member) return router.replace('/login');
+    saveLock.current = true;
     setSaving(publish ? 'publish' : 'draft');
+    const member = await getMember();
+    if (!member) { saveLock.current = false; setSaving(''); return router.replace('/login'); }
     setMessage('');
     try {
       // Your own photos first: shrunk to web size and uploaded (a photo that fails keeps Google's)
@@ -123,7 +126,7 @@ export default function Review() {
       const cities = built.cities || [];
       const countries = Array.from(new Set(cities.map((c: any) => c.country).filter(Boolean)));
       const cover = places.map((x) => own[x.id]).find(Boolean) || places.map((s) => chosen(s)?.photo).find((p) => p && p.startsWith('/api/places/photo?')) || null;
-      const res = await api<{ trip?: { id: string }; id?: string }>('/api/trips', {
+      const body = {
         title: (title.trim() || built.title || 'My trip').slice(0, 120),
         description: '',
         startDate: built.startDate,
@@ -144,9 +147,24 @@ export default function Review() {
         userEmail: member.email,
         isDraft: !publish,
         coverImageUrl: cover,
-      });
-      const id = res.trip?.id || res.id;
-      updateTrip((t) => { t.title = title.trim(); });
+      };
+      // Saved before? Update that trip rather than making another copy (unless it was deleted on the site)
+      const prev = loadTrip().savedId;
+      let id: string | undefined;
+      if (prev) {
+        try {
+          const r = await api<{ trip?: { id: string }; id?: string }>(`/api/trips/${prev}`, body, 'PUT');
+          id = r.trip?.id || r.id || prev;
+        } catch (e) {
+          if (!(e instanceof ApiError) || e.status !== 404) throw e;
+        }
+      }
+      if (!id) {
+        const r = await api<{ trip?: { id: string }; id?: string }>('/api/trips', body);
+        id = r.trip?.id || r.id;
+      }
+      updateTrip((t) => { t.title = title.trim(); t.savedId = id; t.savedPublished = publish; });
+      setTrip(loadTrip());
       Alert.alert(
         publish ? 'Your trip is published 🎉' : 'Saved as a draft',
         publish ? 'Thanks for sharing it. You can keep editing it on tripshare.org.' : 'Finish it any time in the app or on tripshare.org (My trips).',
@@ -160,6 +178,7 @@ export default function Review() {
       setMessage(e instanceof Error ? e.message : 'Couldn’t save your trip.');
     } finally {
       setSaving('');
+      saveLock.current = false;
     }
   };
 
@@ -303,7 +322,8 @@ export default function Review() {
           <View style={{ marginTop: 18 }}>
             <Text style={s.label}>TRIP NAME</Text>
             <TextInput style={s.input} value={title} onChangeText={setTitle} placeholder="e.g. Costa Rica with the kids" placeholderTextColor={C.quiet} />
-            <Button label="PUBLISH MY TRIP" onPress={() => save(true)} busy={saving === 'publish'} disabled={!!saving && saving !== 'publish'} />
+            {trip.savedId && <Text style={[s.meta, { marginBottom: 10 }]}>Already saved to tripshare. Saving again updates that trip; it won’t make a copy.</Text>}
+            <Button label={trip.savedId && trip.savedPublished ? 'UPDATE MY PUBLISHED TRIP' : 'PUBLISH MY TRIP'} onPress={() => save(true)} busy={saving === 'publish'} disabled={!!saving && saving !== 'publish'} />
             <Button kind="outline" label="SAVE AS DRAFT" onPress={() => save(false)} busy={saving === 'draft'} disabled={!!saving && saving !== 'draft'} style={{ marginTop: 10 }} />
             <Text style={[s.meta, { marginTop: 10 }]}>{places.length} {places.length === 1 ? 'place' : 'places'}{legs.some((l) => !l.removed) ? ` and ${legs.filter((l) => !l.removed).length} ${legs.filter((l) => !l.removed).length === 1 ? 'journey' : 'journeys'}` : ''} will be included. You can add more detail later on tripshare.org.</Text>
           </View>

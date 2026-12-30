@@ -151,7 +151,9 @@ async function nearby(lat: number, lng: number, radius: number, includedTypes?: 
   }
 }
 
-const useful = (c: Candidate) => !c.types.every((t) => GENERIC.has(t) || t === 'point_of_interest' || t === 'establishment') && !GENERIC.has(c.primary);
+// Car parks are often listed as attractions in other languages ("Parqueo Reserva…"): never a place you visited
+const PARKING = /\b(parking|car ?park|parqueo|parqueadero|estacionamiento|aparcamiento|parkplatz|stationnement|parcheggio)\b/i;
+const useful = (c: Candidate) => !c.types.every((t) => GENERIC.has(t) || t === 'point_of_interest' || t === 'establishment') && !GENERIC.has(c.primary) && !PARKING.test(c.name);
 
 /** The place a stop most likely was: the nearest named place, preferring a hotel for overnight stops. */
 export async function matchStop(s: Stop, lookups: { n: number }, opts: { live?: boolean } = {}): Promise<{ place: Candidate | null; options: Candidate[]; areaCity: string; areaCountry: string }> {

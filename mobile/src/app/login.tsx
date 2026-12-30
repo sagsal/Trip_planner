@@ -37,10 +37,10 @@ export default function Login() {
         <Text style={s.label}>PASSWORD</Text>
         <TextInput style={s.input} value={password} onChangeText={setPassword} secureTextEntry textContentType="password" autoComplete="password" onSubmitEditing={go} returnKeyType="go" />
         {!!error && <Text style={s.error}>{error}</Text>}
-        <Button label="SIGN IN" onPress={go} busy={busy} style={{ marginTop: 8 }} />
+        <Button label="Sign in" onPress={go} busy={busy} style={{ marginTop: 8 }} />
         <View style={{ marginTop: 18 }}>
-          <Button kind="link" label="NEW TO TRIPSHARE? CREATE AN ACCOUNT" onPress={() => router.push('/signup')} />
-          <Button kind="link" label="FORGOT YOUR PASSWORD?" onPress={() => WebBrowser.openBrowserAsync(`${SITE}/login`)} />
+          <Button kind="link" label="New to tripshare? Create an account" onPress={() => router.push('/signup')} />
+          <Button kind="link" label="Forgot your password?" onPress={() => WebBrowser.openBrowserAsync(`${SITE}/login`)} />
         </View>
       </ScrollView>
     </KeyboardAvoidingView>
@@ -50,6 +50,6 @@ export default function Login() {
 const s = StyleSheet.create({
   wrap: { padding: 24, paddingTop: 32 },
   label: { fontFamily: 'Menlo', fontSize: 11, letterSpacing: 1.2, color: C.quiet, marginBottom: 6 },
-  input: { minHeight: 50, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, paddingHorizontal: 14, fontSize: 17, color: C.ink, marginBottom: 16 },
+  input: { minHeight: 50, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, paddingHorizontal: 14, fontSize: 17, color: C.ink, marginBottom: 16 },
   error: { color: C.red, fontSize: 15, marginBottom: 10 },
 });

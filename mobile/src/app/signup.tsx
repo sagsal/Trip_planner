@@ -52,8 +52,8 @@ export default function SignUp() {
           </Text>
         </Pressable>
         {!!error && <Text style={s.error}>{error}</Text>}
-        <Button label="CREATE ACCOUNT" onPress={go} busy={busy} style={{ marginTop: 8 }} />
-        <Button kind="link" label="ALREADY HAVE AN ACCOUNT? SIGN IN" onPress={() => router.replace('/login')} style={{ marginTop: 14 }} />
+        <Button label="Create account" onPress={go} busy={busy} style={{ marginTop: 8 }} />
+        <Button kind="link" label="Already have an account? Sign in" onPress={() => router.replace('/login')} style={{ marginTop: 14 }} />
       </ScrollView>
     </KeyboardAvoidingView>
   );
@@ -62,7 +62,7 @@ export default function SignUp() {
 const s = StyleSheet.create({
   wrap: { padding: 24, paddingTop: 32 },
   label: { fontFamily: 'Menlo', fontSize: 11, letterSpacing: 1.2, color: C.quiet, marginBottom: 6 },
-  input: { minHeight: 50, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, paddingHorizontal: 14, fontSize: 17, color: C.ink, marginBottom: 16 },
+  input: { minHeight: 50, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, paddingHorizontal: 14, fontSize: 17, color: C.ink, marginBottom: 16 },
   agree: { flexDirection: 'row', alignItems: 'flex-start', gap: 12, marginBottom: 14 },
   box: { width: 24, height: 24, borderWidth: 1.5, borderColor: C.ink, alignItems: 'center', justifyContent: 'center', marginTop: 1 },
   boxOn: { backgroundColor: C.ink },

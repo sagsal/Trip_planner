@@ -27,7 +27,7 @@ function DateField({ title, value, onChange, min, max }: { title: string; value:
         accessibilityLabel={`${title}: ${label(value)}. Tap to change`}
       >
         <Text style={s.dateValue}>{label(value)}</Text>
-        <Text style={s.change}>CHANGE</Text>
+        <Text style={s.change}>Change</Text>
       </Pressable>
       <Modal visible={open} transparent animationType="slide" onRequestClose={() => setOpen(false)}>
         <Pressable style={s.backdrop} onPress={() => setOpen(false)} accessibilityLabel="Close calendar" />
@@ -43,7 +43,7 @@ function DateField({ title, value, onChange, min, max }: { title: string; value:
             themeVariant="light"
             onChange={(_e, d) => { if (d) setDraft(startOfDay(d)); }}
           />
-          <Button label="DONE" onPress={() => { onChange(draft); setOpen(false); }} style={{ marginTop: 6 }} />
+          <Button label="Done" onPress={() => { onChange(draft); setOpen(false); }} style={{ marginTop: 6 }} />
         </View>
       </Modal>
     </View>
@@ -127,7 +127,7 @@ export default function Photos() {
         ))}
         {!!message && <Note>{message}</Note>}
         <Button label={`ADD ${count} ${count === 1 ? 'PLACE' : 'PLACES'} TO MY TRIP`} onPress={addChosen} disabled={!count} style={{ marginTop: 8 }} />
-        <Button kind="link" label="CHANGE THE DATES" onPress={() => { setAreas(null); setMessage(''); }} />
+        <Button kind="link" icon="calendar-outline" label="Change the dates" onPress={() => { setAreas(null); setMessage(''); }} />
       </ScrollView>
     );
   }
@@ -141,7 +141,7 @@ export default function Photos() {
       <DateField title="Trip ended" value={to} min={from} max={today} onChange={setTo} />
       {!!message && <Note>{message}</Note>}
       {!!progress && <Text style={s.progress}>{progress}</Text>}
-      <Button label="BUILD MY TRIP" onPress={go} busy={busy} style={{ marginTop: 8 }} />
+      <Button icon="sparkles-outline" label="Build my trip" onPress={go} busy={busy} style={{ marginTop: 8 }} />
     </ScrollView>
   );
 }
@@ -150,13 +150,13 @@ const s = StyleSheet.create({
   wrap: { padding: 22, paddingBottom: 48 },
   dateRow: { marginBottom: 18 },
   dateTitle: { fontFamily: 'Menlo', fontSize: 11, letterSpacing: 1.2, color: C.quiet, marginBottom: 6 },
-  dateBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 54, paddingHorizontal: 16, borderWidth: 1, borderColor: C.line, backgroundColor: C.white },
+  dateBox: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 54, paddingHorizontal: 16, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.white },
   dateValue: { fontSize: 17, color: C.ink },
-  change: { fontFamily: 'Menlo', fontSize: 11, letterSpacing: 1.2, color: C.teal },
+  change: { fontSize: 15, fontWeight: '500', color: C.teal },
   backdrop: { flex: 1, backgroundColor: 'rgba(19,33,43,0.35)' },
   sheet: { backgroundColor: C.paper, paddingHorizontal: 16, paddingTop: 16, paddingBottom: 34 },
   sheetTitle: { fontFamily: 'Georgia', fontSize: 22, color: C.ink, marginBottom: 4 },
-  area: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.white, borderWidth: 1, borderColor: C.line, padding: 14, marginBottom: 10 },
+  area: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.white, borderRadius: 10, borderWidth: 1, borderColor: C.line, padding: 14, marginBottom: 10 },
   areaName: { fontFamily: 'Georgia', fontSize: 19, color: C.ink },
   areaMeta: { fontSize: 13, color: C.quiet, marginTop: 3 },
   progress: { fontFamily: 'Menlo', fontSize: 12, letterSpacing: 1, color: C.teal, marginBottom: 10 },

@@ -35,7 +35,7 @@ export default function Log() {
         {`  ·  iPhone visits ${visitsAvailable() ? `on, ${readVisits().length} reports` : 'not available in this version'}`}
         {`  ·  app version ${Updates.createdAt ? Updates.createdAt.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'built-in'}`}
       </Text>
-      <Button kind="link" label="SEND ME A TEST NOTIFICATION" onPress={async () => Alert.alert('Test notification', await testNotification())} />
+      <Button kind="link" icon="notifications-outline" label="Send me a test notification" onPress={async () => Alert.alert('Test notification', await testNotification())} />
       <Kicker style={{ marginTop: 14 }}>LOG</Kicker>
       {!lines.length && <Text style={s.quiet}>Nothing yet. Spots appear here as you move around with recording on.</Text>}
       {lines.map((l, i) => (
@@ -45,7 +45,7 @@ export default function Log() {
         </View>
       ))}
       {lines.length > 0 && (
-        <Button kind="link" label="CLEAR THE LOG" onPress={() => Alert.alert('Clear the log?', 'Your recorded places are not affected.', [
+        <Button kind="link" danger label="Clear the log" onPress={() => Alert.alert('Clear the log?', 'Your recorded places are not affected.', [
           { text: 'Cancel', style: 'cancel' },
           { text: 'Clear', style: 'destructive', onPress: () => { clearLog(); setLines([]); } },
         ])} />

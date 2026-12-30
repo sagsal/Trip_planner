@@ -85,15 +85,15 @@ export default function Here() {
           }} />
         ) : null;
       })()}
-      <Button kind="outline" label="NOT WORTH ADDING" onPress={skip} style={{ marginTop: 10 }} />
-      <Button kind="link" label="DECIDE LATER" onPress={() => router.back()} />
+      <Button kind="outline" icon="close" label="Not worth adding" onPress={skip} style={{ marginTop: 10 }} />
+      <Button kind="link" label="Decide later" onPress={() => router.back()} />
     </ScrollView>
   );
 }
 
 const s = StyleSheet.create({
   wrap: { padding: 20, paddingBottom: 48 },
-  option: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.white, borderWidth: 1, borderColor: C.line, padding: 12, marginBottom: 10 },
+  option: { flexDirection: 'row', alignItems: 'center', backgroundColor: C.white, borderRadius: 10, borderWidth: 1, borderColor: C.line, padding: 12, marginBottom: 10 },
   photo: { width: 60, height: 60 },
   name: { fontFamily: 'Georgia', fontSize: 18, color: C.ink },
   quiet: { fontSize: 13, color: C.quiet, marginTop: 3 },

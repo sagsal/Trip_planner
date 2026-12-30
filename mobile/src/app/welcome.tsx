@@ -50,8 +50,8 @@ export default function Welcome() {
       <Text style={s.title}>{p.title}</Text>
       <Text style={s.body}>{p.body}</Text>
       <View style={s.dots}>{PAGES.map((_, k) => <View key={k} style={[s.dot, k === i && s.dotOn]} />)}</View>
-      <Button label={last ? 'GOT IT' : 'NEXT'} onPress={() => (last ? done() : setI(i + 1))} />
-      {!last && <Button kind="link" label="SKIP" onPress={done} style={{ marginTop: 6, alignSelf: 'center' }} />}
+      <Button label={last ? 'Got it' : 'Next'} onPress={() => (last ? done() : setI(i + 1))} />
+      {!last && <Button kind="link" label="Skip" onPress={done} style={{ marginTop: 6, alignSelf: 'center' }} />}
     </ScrollView>
   );
 }

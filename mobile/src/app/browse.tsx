@@ -4,6 +4,7 @@ import { Image } from 'expo-image';
 import * as WebBrowser from 'expo-web-browser';
 import { api } from '../lib/api';
 import { C, SITE } from '../lib/theme';
+import { TabBar } from '../components/TabBar';
 
 interface TripCard { id: string; title: string; countries: string[]; cities: string[]; days: number | null; tripType: string; cover: string | null }
 
@@ -35,6 +36,7 @@ export default function Browse() {
   useEffect(() => { load('', 1); }, [load]);
 
   return (
+    <View style={{ flex: 1 }}>
     <FlatList
       data={trips}
       keyExtractor={(t) => t.id}
@@ -70,12 +72,14 @@ export default function Browse() {
       onEndReached={() => { if (more && !busy) load(q.trim(), page + 1); }}
       onEndReachedThreshold={0.5}
     />
+    <TabBar current="browse" />
+    </View>
   );
 }
 
 const s = StyleSheet.create({
-  search: { minHeight: 48, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, paddingHorizontal: 14, fontSize: 16, color: C.ink },
-  card: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, marginBottom: 14 },
+  search: { minHeight: 48, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, paddingHorizontal: 14, fontSize: 16, color: C.ink },
+  card: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, marginBottom: 14, borderRadius: 12, overflow: 'hidden' },
   photo: { width: '100%', height: 190 },
   kicker: { fontFamily: 'Menlo', fontSize: 11, letterSpacing: 1.2, color: C.teal, marginBottom: 6 },
   title: { fontFamily: 'Georgia', fontSize: 22, color: C.ink },

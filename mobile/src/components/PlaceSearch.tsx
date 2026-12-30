@@ -35,7 +35,7 @@ export function PlaceSearch({ lat, lng, onPick }: { lat: number; lng: number; on
           onSubmitEditing={search}
         />
         <Pressable onPress={search} style={s.go} hitSlop={6}>
-          {busy ? <ActivityIndicator color={C.paper} /> : <Text style={s.goText}>FIND</Text>}
+          {busy ? <ActivityIndicator color={C.paper} /> : <Text style={s.goText}>Find</Text>}
         </Pressable>
       </View>
       {!!error && <Text style={s.quiet}>{error}</Text>}
@@ -52,10 +52,10 @@ export function PlaceSearch({ lat, lng, onPick }: { lat: number; lng: number; on
 
 const s = StyleSheet.create({
   row: { flexDirection: 'row', gap: 8 },
-  input: { flex: 1, minHeight: 44, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, paddingHorizontal: 10, fontSize: 15, color: C.ink },
-  go: { backgroundColor: C.ink, paddingHorizontal: 16, justifyContent: 'center' },
-  goText: { color: C.paper, fontFamily: 'Menlo', fontSize: 12, letterSpacing: 1 },
-  option: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, padding: 10, marginTop: 8 },
+  input: { flex: 1, minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, paddingHorizontal: 10, fontSize: 15, color: C.ink },
+  go: { backgroundColor: C.ink, paddingHorizontal: 18, justifyContent: 'center', borderRadius: 10 },
+  goText: { color: C.paper, fontSize: 16, fontWeight: '600' },
+  option: { backgroundColor: C.white, borderRadius: 10, borderWidth: 1, borderColor: C.line, padding: 10, marginTop: 8 },
   name: { fontFamily: 'Georgia', fontSize: 16, color: C.ink },
   quiet: { fontSize: 13, color: C.quiet, marginTop: 4 },
 });

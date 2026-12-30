@@ -8,7 +8,8 @@ import { startRecording, pauseRecording, isRecording, clearLog } from '../lib/tr
 import { C } from '../lib/theme';
 import Storage from 'expo-sqlite/kv-store';
 import { ONBOARDED } from '../lib/onboarding';
-import { Button, Card, H1, Body, Kicker, Note } from '../components/ui';
+import { Button, Card, H1, Body, Kicker, Note, RowLink } from '../components/ui';
+import { TabBar } from '../components/TabBar';
 
 const nice = (t: string) => parseLocal(t).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 
@@ -80,6 +81,7 @@ export default function Home() {
   };
 
   return (
+    <View style={{ flex: 1 }}>
     <ScrollView contentContainerStyle={s.wrap}>
       <Kicker>{member ? `HI ${member.name.split(' ')[0].toUpperCase()}` : 'TRIPSHARE'}</Kicker>
       <H1>{recording ? 'Your trip is recording' : 'Capture your trip as you go'}</H1>
@@ -90,27 +92,26 @@ export default function Home() {
       </Body>
 
       {!!problem && <Note>{problem}</Note>}
-      {!!problem && <Button kind="link" label="OPEN SETTINGS" onPress={() => Linking.openSettings()} />}
+      {!!problem && <Button kind="outline" icon="settings-outline" label="Open Settings" onPress={() => Linking.openSettings()} style={{ marginBottom: 14 }} />}
 
       {recording ? (
         <Card>
+          <View style={s.live}><View style={s.dot} /><Text style={s.liveText}>RECORDING</Text></View>
           <Text style={s.big}>{kept.length} {kept.length === 1 ? 'place' : 'places'} so far</Text>
-          <Text style={s.quiet}>Recording since {trip.startedAt ? nice(trip.startedAt) : 'today'}</Text>
-          <Button label="I’M HERE — ADD THIS PLACE" onPress={() => router.push({ pathname: '/here', params: { now: '1' } })} style={{ marginTop: 14 }} />
-          <Text style={[s.quiet, { marginTop: 6 }]}>For quick stops (a viewpoint, a shop). Places where you stay 5 minutes or more are picked up on their own.</Text>
-          <Button kind="outline" label="REVIEW MY PLACES" onPress={() => router.push('/review')} style={{ marginTop: 14 }} />
-          <Button kind="outline" label="PAUSE RECORDING" onPress={pause} busy={busy} style={{ marginTop: 10 }} />
-          <Button kind="link" label="CANCEL AND DELETE THIS TRIP" onPress={newTrip} />
+          <Text style={s.quiet}>Since {trip.startedAt ? nice(trip.startedAt) : 'today'}</Text>
+          <Button label="Review my places" icon="list" onPress={() => router.push('/review')} style={{ marginTop: 16 }} />
+          <Button kind="outline" icon="pin-outline" label="I’m here: add this place" onPress={() => router.push({ pathname: '/here', params: { now: '1' } })} style={{ marginTop: 10 }} />
+          <Text style={[s.quiet, { marginTop: 6 }]}>For quick stops like a viewpoint or a shop. Places where you stay a while are picked up on their own.</Text>
+          <Button kind="outline" icon="pause" label="Pause recording" onPress={pause} busy={busy} style={{ marginTop: 14 }} />
         </Card>
       ) : (
         <>
-          <Button label={kept.length ? 'CONTINUE RECORDING' : 'START MY TRIP'} onPress={start} busy={busy} />
+          <Button icon={kept.length ? 'play' : 'navigate'} label={kept.length ? 'Continue recording' : 'Start my trip'} onPress={start} busy={busy} />
           {trip.stops.length > 0 && (
             <Card style={{ marginTop: 14 }}>
               <Text style={s.big}>{kept.length} {kept.length === 1 ? 'place' : 'places'} recorded</Text>
               <Text style={s.quiet}>Paused. Review them and publish when you’re ready.</Text>
-              <Button label="REVIEW AND PUBLISH" onPress={() => router.push('/review')} style={{ marginTop: 14 }} />
-              <Button kind="link" label="DELETE THESE PLACES AND START OVER" onPress={newTrip} />
+              <Button label="Review and publish" icon="checkmark-done" onPress={() => router.push('/review')} style={{ marginTop: 14 }} />
             </Card>
           )}
         </>
@@ -126,25 +127,20 @@ export default function Home() {
 
       <Card style={{ marginTop: 18 }}>
         <Text style={s.rowTitle}>Forgot to tap Start?</Text>
-        <Text style={[s.quiet, { marginBottom: 10 }]}>Build a trip from the photos you took between two dates. Works for past trips too.</Text>
-        <Button kind="outline" label="BUILD FROM MY PHOTOS" onPress={() => router.push('/photos')} />
+        <Text style={[s.quiet, { marginBottom: 12 }]}>Build a trip from the photos you took between two dates. Works for past trips too.</Text>
+        <Button kind="outline" icon="images-outline" label="Build from my photos" onPress={() => router.push('/photos')} />
       </Card>
 
-      <Card>
-        <Text style={s.rowTitle}>Privacy</Text>
-        <Text style={[s.quiet, { marginBottom: 6 }]}>
-          {trip.home ? 'Places near your home are never recorded.' : 'Set your home so places near it are never recorded.'} Your locations stay on this phone until you publish.
-        </Text>
-        <Button kind="link" label="WHAT THE APP NOTICED (RECORDING LOG)" onPress={() => router.push('/log')} />
-        <Button kind="link" label={trip.home ? 'UPDATE HOME TO WHERE I AM NOW' : 'SET HOME TO WHERE I AM NOW'} onPress={setHome} />
-      </Card>
+      <Kicker style={{ marginTop: 10 }}>PRIVACY</Kicker>
+      <RowLink icon="home-outline" label={trip.home ? 'Update home to where I am' : 'Set home to where I am'} detail={trip.home ? 'Places near your home are never recorded' : 'So places near your home are never recorded'} onPress={setHome} />
+      <RowLink icon="document-text-outline" label="What the app noticed" detail="The recording log: why a place was or wasn’t picked up" onPress={() => router.push('/log')} />
 
-      <View style={{ marginTop: 6 }}>
-        <Button kind="link" label="BROWSE TRIPS OTHERS HAVE SHARED" onPress={() => router.push('/browse')} />
-        <Button kind="link" label="HOW TRIPSHARE WORKS" onPress={() => router.push('/welcome')} />
-        <Button kind="link" label="YOUR ACCOUNT" onPress={() => router.push('/account')} />
-      </View>
+      {trip.stops.length > 0 && (
+        <Button kind="outline" danger icon="trash-outline" label={recording ? 'Cancel and delete this trip' : 'Delete these places and start over'} onPress={newTrip} style={{ marginTop: 28 }} />
+      )}
     </ScrollView>
+    <TabBar current="trip" />
+    </View>
   );
 }
 
@@ -154,4 +150,7 @@ const s = StyleSheet.create({
   quiet: { fontSize: 14, lineHeight: 20, color: C.quiet, marginTop: 4 },
   row: { flexDirection: 'row', alignItems: 'center', marginTop: 22, paddingVertical: 14, borderTopWidth: 1, borderBottomWidth: 1, borderColor: C.line },
   rowTitle: { fontSize: 17, fontWeight: '600', color: C.ink },
+  live: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 8 },
+  dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: C.red },
+  liveText: { fontFamily: 'Menlo', fontSize: 11, letterSpacing: 1.4, color: C.red },
 });

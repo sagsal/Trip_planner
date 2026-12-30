@@ -12,7 +12,7 @@ import { photoAccess, photosAt, photoUri, uploadMyPhoto, type MyPhoto } from '..
 import { includeCurrentSpot } from '../lib/tracker';
 import { syncVisits } from '../lib/visits';
 import { C, SITE } from '../lib/theme';
-import { Button, Note, Kicker } from '../components/ui';
+import { Button, Note, Kicker, Pill } from '../components/ui';
 
 const KINDS: { k: Kind; label: string }[] = [
   { k: 'hotel', label: 'Stay' },
@@ -217,7 +217,7 @@ export default function Review() {
         {!matching && waiting > 0 && (
           <View style={{ marginBottom: 14 }}>
             <Note>{waiting} {waiting === 1 ? 'stop is' : 'stops are'} waiting for a connection to look up the place.</Note>
-            <Button kind="outline" label="TRY AGAIN" onPress={match} />
+            <Button kind="outline" icon="refresh" label="Try again" onPress={match} />
           </View>
         )}
         {!!message && <Note>{message}</Note>}
@@ -241,27 +241,19 @@ export default function Review() {
                     <View style={{ flex: 1, marginLeft: 12 }}>
                       <Text style={s.name}>{p.name}</Text>
                       <Text style={s.meta}>{timeLabel(stop.start)}{stop.end && stop.end !== stop.start ? `–${timeLabel(stop.end)}` : ""}{p.city ? ` · ${p.city}` : ''}</Text>
-                      <View style={{ flexDirection: 'row', gap: 22 }}>
-                        <Pressable onPress={() => change(stop.id, (x) => { x.removed = !x.removed; })} hitSlop={8}>
-                          <Text style={[s.toggle, { color: out ? C.teal : C.red }]}>{out ? 'ADD BACK' : 'REMOVE'}</Text>
-                        </Pressable>
-                        {out && (
-                          <Pressable onPress={() => setTrip(updateTrip((t) => { t.stops = t.stops.filter((x) => x.id !== stop.id); }))} hitSlop={8}>
-                            <Text style={[s.toggle, { color: C.red }]}>DELETE FOR GOOD</Text>
-                          </Pressable>
-                        )}
-                      </View>
                     </View>
                   </View>
                   {!out && (
                     <>
-                      {(stop.options?.length || 0) > 0 && (
-                        <Pressable onPress={() => setOpenOptions(openOptions === stop.id ? null : stop.id)} hitSlop={6}>
-                          <Text style={s.link}>{openOptions === stop.id ? 'Hide other places' : 'Not the right place?'}</Text>
-                        </Pressable>
-                      )}
+                      <View style={s.actions}>
+                        {(stop.options?.length || 0) > 0 && (
+                          <Pill icon="swap-horizontal" label={openOptions === stop.id ? 'Done' : 'Change place'} active={openOptions === stop.id} onPress={() => setOpenOptions(openOptions === stop.id ? null : stop.id)} />
+                        )}
+                        <Pill icon="close" label="Remove" tone="red" onPress={() => change(stop.id, (x) => { x.removed = true; })} />
+                      </View>
+                      {openOptions === stop.id && <Text style={[s.meta, { marginTop: 10 }]}>Tap the right place, or search for it by name.</Text>}
                       {openOptions === stop.id && stop.options!.map((o, i) => (
-                        <Pressable key={o.id} onPress={() => { change(stop.id, (x) => { x.choice = i; x.kind = undefined; x.picked = true; }); setOpenOptions(null); }} style={[s.option, i === (stop.choice || 0) && { borderColor: C.ink }]}>
+                        <Pressable key={o.id} onPress={() => { change(stop.id, (x) => { x.choice = i; x.kind = undefined; x.picked = true; }); setOpenOptions(null); }} style={[s.option, i === (stop.choice || 0) && { borderColor: C.ink, borderWidth: 1.5 }]}>
                           <Text style={s.optionName}>{o.name}</Text>
                           <Text style={s.meta}>{o.address}</Text>
                         </Pressable>
@@ -311,7 +303,7 @@ export default function Review() {
               return adding === day ? (
                 <PlaceSearch lat={near.lat} lng={near.lng} onPick={(o) => { addPlace(day, near, o); setAdding(null); }} />
               ) : (
-                <Button kind="link" label="+ ADD A PLACE THE APP MISSED" onPress={() => setAdding(day)} />
+                <Button kind="outline" icon="add" label="Add a place the app missed" onPress={() => setAdding(day)} style={{ marginTop: 4 }} />
               );
             })()}
           </View>
@@ -319,11 +311,11 @@ export default function Review() {
 
         {maybes.length > 0 && (
           <View style={{ marginTop: 14 }}>
-            <Button kind="link" label={`${showMaybe ? 'HIDE' : 'SHOW'} MAYBE (${maybes.length}): SHORT STOPS WITH NO PHOTOS`} onPress={() => setShowMaybe(!showMaybe)} />
+            <Button kind="link" icon={showMaybe ? 'chevron-down' : 'chevron-forward'} label={`Maybe (${maybes.length}): short stops with no photos`} onPress={() => setShowMaybe(!showMaybe)} />
             {showMaybe && maybes.map((x) => (
               <View key={x.id} style={s.removedRow}>
                 <Text style={s.removedName} numberOfLines={2}>{chosen(x)?.name || 'A place'} · {dayLabel(x.start)} {timeLabel(x.start)} · {Math.max(1, Math.round(minutes(x)))} min</Text>
-                <Pressable onPress={() => change(x.id, (y) => { y.keep = true; })} hitSlop={8}><Text style={[s.toggle, { color: C.teal }]}>ADD</Text></Pressable>
+                <Pill icon="add" label="Add" tone="teal" onPress={() => change(x.id, (y) => { y.keep = true; })} />
               </View>
             ))}
           </View>
@@ -331,23 +323,23 @@ export default function Review() {
 
         {(removedStops.length > 0 || removedLegs.length > 0) && (
           <View style={{ marginTop: 14 }}>
-            <Button kind="link" label={`${showRemoved ? 'HIDE' : 'SHOW'} REMOVED (${removedStops.length + removedLegs.length})`} onPress={() => setShowRemoved(!showRemoved)} />
+            <Button kind="link" icon={showRemoved ? 'chevron-down' : 'chevron-forward'} label={`Removed (${removedStops.length + removedLegs.length})`} onPress={() => setShowRemoved(!showRemoved)} />
             {showRemoved && (
               <View>
                 {removedStops.map((x) => (
                   <View key={x.id} style={s.removedRow}>
                     <Text style={s.removedName} numberOfLines={1}>{chosen(x)?.name || 'A place'} · {dayLabel(x.start)} {timeLabel(x.start)}</Text>
-                    <Pressable onPress={() => change(x.id, (y) => { y.removed = false; })} hitSlop={8}><Text style={[s.toggle, { color: C.teal }]}>ADD BACK</Text></Pressable>
+                    <Pill icon="arrow-undo" label="Add back" tone="teal" onPress={() => change(x.id, (y) => { y.removed = false; })} />
                   </View>
                 ))}
                 {removedLegs.map((l) => (
                   <View key={l.id} style={s.removedRow}>
                     <Text style={s.removedName} numberOfLines={1}>{modeOf(l.mode).icon} {l.from} → {l.to}</Text>
-                    <Pressable onPress={() => changeLeg(l.id, (e) => { e.removed = false; })} hitSlop={8}><Text style={[s.toggle, { color: C.teal }]}>ADD BACK</Text></Pressable>
+                    <Pill icon="arrow-undo" label="Add back" tone="teal" onPress={() => changeLeg(l.id, (e) => { e.removed = false; })} />
                   </View>
                 ))}
                 {removedStops.length > 0 && (
-                  <Button kind="link" label="DELETE REMOVED PLACES FOR GOOD" onPress={() => Alert.alert('Delete removed places?', 'They can’t be brought back.', [
+                  <Button kind="link" danger icon="trash-outline" label="Delete removed places for good" onPress={() => Alert.alert('Delete removed places?', 'They can’t be brought back.', [
                     { text: 'Keep', style: 'cancel' },
                     { text: 'Delete', style: 'destructive', onPress: () => setTrip(updateTrip((t) => { t.stops = t.stops.filter((y) => !y.removed); })) },
                   ])} />
@@ -362,8 +354,8 @@ export default function Review() {
             <Text style={s.label}>TRIP NAME</Text>
             <TextInput style={s.input} value={title} onChangeText={setTitle} placeholder="e.g. Costa Rica with the kids" placeholderTextColor={C.quiet} />
             {trip.savedId && <Text style={[s.meta, { marginBottom: 10 }]}>Already saved to tripshare. Saving again updates that trip; it won’t make a copy.</Text>}
-            <Button label={trip.savedId && trip.savedPublished ? 'UPDATE MY PUBLISHED TRIP' : 'PUBLISH MY TRIP'} onPress={() => save(true)} busy={saving === 'publish'} disabled={!!saving && saving !== 'publish'} />
-            <Button kind="outline" label="SAVE AS DRAFT" onPress={() => save(false)} busy={saving === 'draft'} disabled={!!saving && saving !== 'draft'} style={{ marginTop: 10 }} />
+            <Button icon="cloud-upload-outline" label={trip.savedId && trip.savedPublished ? 'Update my published trip' : 'Publish my trip'} onPress={() => save(true)} busy={saving === 'publish'} disabled={!!saving && saving !== 'publish'} />
+            <Button kind="outline" icon="document-outline" label="Save as draft" onPress={() => save(false)} busy={saving === 'draft'} disabled={!!saving && saving !== 'draft'} style={{ marginTop: 10 }} />
             <Text style={[s.meta, { marginTop: 10 }]}>{places.length} {places.length === 1 ? 'place' : 'places'}{legs.some((l) => !l.removed) ? ` and ${legs.filter((l) => !l.removed).length} ${legs.filter((l) => !l.removed).length === 1 ? 'journey' : 'journeys'}` : ''} will be included. You can add more detail later on tripshare.org.</Text>
           </View>
         )}
@@ -385,7 +377,7 @@ function MyPhotosRow({ stop, access, allow, onPick }: { stop: Stop; access: 'yes
     return () => { alive = false; };
   }, [access, stop.start, stop.end]); // eslint-disable-line react-hooks/exhaustive-deps
   if (access === 'no') return null;
-  if (access === 'ask') return <Pressable onPress={allow} hitSlop={6}><Text style={[s.toggle, { color: C.teal, marginTop: 10 }]}>SHOW MY PHOTOS FROM HERE</Text></Pressable>;
+  if (access === 'ask') return <View style={{ marginTop: 10, flexDirection: 'row' }}><Pill icon="images-outline" label="Show my photos from here" tone="teal" onPress={allow} /></View>;
   if (!found?.length) return null;
   return (
     <View style={{ marginTop: 12 }}>
@@ -410,9 +402,9 @@ function LegCard({ leg, change }: { leg: Leg; change: (f: (e: LegEdit) => void) 
       <Text style={s.legTitle}>{m.icon}  {m.label.toUpperCase()} · {leg.km.toLocaleString()} KM</Text>
       <Text style={s.legRoute}>{leg.from || 'Somewhere'} → {leg.to || 'somewhere'}</Text>
       <Text style={s.meta}>{`Left ${timeLabel(leg.left)}, arrived ${leg.left.slice(0, 10) === leg.at.slice(0, 10) ? '' : `${dayLabel(leg.at)} `}${timeLabel(leg.at)}`}</Text>
-      <Pressable onPress={() => change((e) => { e.removed = !e.removed; })} hitSlop={8}>
-        <Text style={[s.toggle, { color: out ? C.teal : C.red }]}>{out ? 'ADD BACK' : 'LEAVE OUT'}</Text>
-      </Pressable>
+      <View style={[s.actions, { marginTop: 8 }]}>
+        <Pill icon={out ? 'arrow-undo' : 'close'} label={out ? 'Add back' : 'Leave out'} tone={out ? 'teal' : 'red'} onPress={() => change((e) => { e.removed = !e.removed; })} />
+      </View>
       {!out && (
         <>
           <View style={s.chips}>
@@ -457,6 +449,7 @@ function LegCard({ leg, change }: { leg: Leg; change: (f: (e: LegEdit) => void) 
 }
 
 const s = StyleSheet.create({
+  actions: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
   photosLabel: { fontFamily: 'Menlo', fontSize: 10, letterSpacing: 1, color: C.quiet, marginBottom: 6 },
   thumb: { width: 64, height: 64, borderWidth: 2, borderColor: 'transparent' },
   thumbOn: { borderColor: C.teal, borderWidth: 3 },
@@ -465,24 +458,24 @@ const s = StyleSheet.create({
   leg: { borderLeftWidth: 3, borderLeftColor: C.teal, backgroundColor: C.paper, paddingVertical: 10, paddingLeft: 14, paddingRight: 4, marginBottom: 12 },
   legTitle: { fontFamily: 'Menlo', fontSize: 11, letterSpacing: 1.2, color: C.teal },
   legRoute: { fontFamily: 'Georgia', fontSize: 17, color: C.ink, marginTop: 4 },
-  field: { minHeight: 44, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, paddingHorizontal: 10, fontSize: 15, color: C.ink },
+  field: { minHeight: 44, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, paddingHorizontal: 10, fontSize: 15, color: C.ink },
   wrap: { padding: 18, paddingBottom: 60 },
   intro: { fontSize: 15, lineHeight: 21, color: C.inkSoft, marginBottom: 14 },
-  card: { backgroundColor: C.white, borderWidth: 1, borderColor: C.line, padding: 14, marginBottom: 12 },
+  card: { backgroundColor: C.white, borderRadius: 10, borderWidth: 1, borderColor: C.line, padding: 14, marginBottom: 12 },
   photo: { width: 76, height: 76 },
   name: { fontFamily: 'Georgia', fontSize: 19, color: C.ink },
   meta: { fontSize: 13, color: C.quiet, marginTop: 3 },
   toggle: { fontFamily: 'Menlo', fontSize: 11, letterSpacing: 1, marginTop: 8 },
   link: { color: C.teal, fontSize: 14, marginTop: 12, textDecorationLine: 'underline' },
-  option: { borderWidth: 1, borderColor: C.line, padding: 10, marginTop: 8 },
+  option: { borderRadius: 10, borderWidth: 1, borderColor: C.line, padding: 10, marginTop: 8 },
   optionName: { fontSize: 15, color: C.ink },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 12 },
-  chip: { borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, minHeight: 36, justifyContent: 'center' },
+  chip: { borderRadius: 18, borderWidth: 1, borderColor: C.line, paddingHorizontal: 12, minHeight: 36, justifyContent: 'center' },
   chipOn: { backgroundColor: C.ink, borderColor: C.ink },
   chipText: { fontSize: 14, color: C.ink },
   stars: { flexDirection: 'row', gap: 6, marginTop: 10 },
   star: { fontSize: 28 },
-  comment: { borderWidth: 1, borderColor: C.line, minHeight: 70, padding: 10, fontSize: 15, color: C.ink, marginTop: 10, textAlignVertical: 'top' },
+  comment: { borderRadius: 10, borderWidth: 1, borderColor: C.line, minHeight: 70, padding: 10, fontSize: 15, color: C.ink, marginTop: 10, textAlignVertical: 'top' },
   label: { fontFamily: 'Menlo', fontSize: 11, letterSpacing: 1.2, color: C.quiet, marginBottom: 6 },
-  input: { minHeight: 50, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, paddingHorizontal: 14, fontSize: 17, color: C.ink, marginBottom: 14 },
+  input: { minHeight: 50, borderRadius: 10, borderWidth: 1, borderColor: C.line, backgroundColor: C.white, paddingHorizontal: 14, fontSize: 17, color: C.ink, marginBottom: 14 },
 });

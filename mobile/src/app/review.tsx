@@ -96,13 +96,28 @@ export default function Review() {
     if (access === 'yes') return photoCount[x.id] === 0; // still checking photos: show it for now
     return true;
   };
-  const maybes = kept.filter(isMaybe);
   const confirmed = kept.filter((x) => !isMaybe(x));
+  const inTrip = new Set(confirmed.map((x) => chosen(x)?.id || '').filter(Boolean));
+  const maybes = kept.filter(isMaybe).filter((x, i, all) => {
+    const pid = chosen(x)?.id || '';
+    return !inTrip.has(pid) && all.findIndex((y) => (chosen(y)?.id || '') === pid) === i; // each place once
+  });
   const [showMaybe, setShowMaybe] = useState(false);
   const legs = findLegs(confirmed, trip.legs);
   // Airports and stations you passed through show as part of the journey, not as places
   const covered = new Set(legs.flatMap((l) => l.covers));
-  const places = confirmed.filter((x) => !covered.has(x.id));
+  // A place is named once: going back to the same hotel or sight later shows on its first visit ("Also …")
+  const firstOf = new Map<string, Stop>();
+  const repeats: Record<string, Stop[]> = {};
+  const unique = confirmed.filter((x) => {
+    const pid = chosen(x)?.id;
+    if (!pid || chosen(x)?.transport) return true;
+    const first = firstOf.get(pid);
+    if (first) { (repeats[first.id] = repeats[first.id] || []).push(x); return false; }
+    firstOf.set(pid, x);
+    return true;
+  });
+  const places = unique.filter((x) => !covered.has(x.id));
   const removedLegs = legs.filter((l) => l.removed);
   type Entry = { leg: Leg; stop?: undefined } | { stop: Stop; leg?: undefined };
   const days = (() => {
@@ -241,6 +256,9 @@ export default function Review() {
                     <View style={{ flex: 1, marginLeft: 12 }}>
                       <Text style={s.name}>{p.name}</Text>
                       <Text style={s.meta}>{timeLabel(stop.start)}{stop.end && stop.end !== stop.start ? `–${timeLabel(stop.end)}` : ""}{p.city ? ` · ${p.city}` : ''}</Text>
+                      {!!repeats[stop.id]?.length && (
+                        <Text style={s.meta}>{`Also here ${repeats[stop.id].map((r) => r.start.slice(0, 10) === stop.start.slice(0, 10) ? timeLabel(r.start) : `${dayLabel(r.start)} ${timeLabel(r.start)}`).slice(0, 4).join(', ')}${repeats[stop.id].length > 4 ? ` and ${repeats[stop.id].length - 4} more` : ''}`}</Text>
+                      )}
                     </View>
                   </View>
                   {!out && (
@@ -249,7 +267,11 @@ export default function Review() {
                         {(stop.options?.length || 0) > 0 && (
                           <Pill icon="swap-horizontal" label={openOptions === stop.id ? 'Done' : 'Change place'} active={openOptions === stop.id} onPress={() => setOpenOptions(openOptions === stop.id ? null : stop.id)} />
                         )}
-                        <Pill icon="close" label="Remove" tone="red" onPress={() => change(stop.id, (x) => { x.removed = true; })} />
+                        <Pill icon="close" label="Remove" tone="red" onPress={() => {
+                          // Every visit to this place goes, not just the first
+                          const ids = new Set([stop.id, ...(repeats[stop.id] || []).map((r) => r.id)]);
+                          setTrip(updateTrip((t) => { for (const x of t.stops) if (ids.has(x.id)) x.removed = true; }));
+                        }} />
                       </View>
                       {openOptions === stop.id && <Text style={[s.meta, { marginTop: 10 }]}>Tap the right place, or search for it by name.</Text>}
                       {openOptions === stop.id && stop.options!.map((o, i) => (

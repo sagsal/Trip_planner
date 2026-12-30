@@ -1,0 +1,19 @@
+name: List newest public trips
+
+# Prints the newest public, published trips (id, title, places) – the same list anyone sees on the site.
+on:
+  workflow_dispatch:
+    inputs:
+      q:
+        description: 'Search words (optional)'
+        required: false
+
+jobs:
+  list:
+    runs-on: ubuntu-latest
+    steps:
+      - name: List
+        env:
+          Q: ${{ inputs.q }}
+        run: |
+          curl -sf "https://tripshare.org/api/app/trips?q=$(printf %s "$Q" | jq -sRr @uri)" | jq -r '.trips[:10][] | "\(.id) | \(.title) | \(.days) days | \(.cities | join(" → "))"'

@@ -1,5 +1,6 @@
 'use client';
 
+import { FEATURES } from '@/lib/features';
 import { useState, useEffect, Suspense, useCallback, useMemo, type Dispatch, type SetStateAction } from 'react';
 import { motion } from 'framer-motion';
 import { useRouter, useSearchParams } from 'next/navigation';
@@ -2076,7 +2077,7 @@ function NewTripContent() {
             {importNotice && (
               <p className="mt-3 text-sm text-[#3F5B6A] bg-[#E3ECEF] border border-[#C9D9DF] px-3 py-2">{importNotice}</p>
             )}
-            {!editingId && !importNotice && (
+            {!editingId && !importNotice && FEATURES.notesImport && (
               <Link href="/trips/import" className="mt-5 flex flex-wrap items-center justify-between gap-3 px-5 py-4 border-2 border-[#13212B] bg-white hover:bg-[#F8F6F1]">
                 <span className="min-w-0 flex-[1_1_240px]">
                   <span className="block font-serif text-[20px] leading-snug">Rather not type it all? Paste your notes instead.</span>

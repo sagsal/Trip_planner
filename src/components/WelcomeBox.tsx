@@ -82,7 +82,7 @@ export default function WelcomeBox() {
         We&rsquo;re building the largest library of real itineraries from actual trips: where people stayed, ate and explored, and what they&rsquo;d skip.
       </p>
       <p className="text-[15px] leading-snug mb-4">
-        <strong>Been somewhere recently? Share one trip.</strong> Paste your notes or booking emails and AI does the typing. It takes about 5 minutes.
+        <strong>Been somewhere recently? Share one trip.</strong> Build it from your photos or type it in. It takes about 5 minutes.
       </p>
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
         <Link

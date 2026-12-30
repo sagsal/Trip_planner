@@ -16,7 +16,7 @@ const GETS = [
 ];
 
 const STEPS = [
-  { n: '01', title: 'Paste what you’ve already written', text: 'A post, your notes or an old itinerary email. AI turns it into a day-by-day trip: cities, stays, restaurants, things to do.' },
+  { n: '01', title: 'Add a trip you’ve taken', text: 'Build it from your photos, type it in city by city, or record your next one with the tripshare app. Places, maps and photos fill in for you.' },
   { n: '02', title: 'Check it and add your verdicts', text: 'Fix anything, add a rating, and say what you loved and what you’d skip. That honesty is what members come for.' },
   { n: '03', title: 'Turn on credit', text: 'On your dashboard, choose the name to show and the link to your blog. It’s off by default, so it’s your call.' },
 ];
@@ -93,7 +93,7 @@ export default function CreatorsPage() {
           </div>
           <figure className="flex-[1_1_260px] max-w-[340px] mx-auto">
             <img src="/outreach/phone-share.jpg" alt="The Share a trip in 5 minutes page on a phone" className="w-full h-auto" />
-            <figcaption className="font-mono text-[11px] tracking-[0.08em] text-[#5B6A73] uppercase pt-3 text-center">Paste your notes; AI does the typing</figcaption>
+            <figcaption className="font-mono text-[11px] tracking-[0.08em] text-[#5B6A73] uppercase pt-3 text-center">Add a trip you’ve taken</figcaption>
           </figure>
         </div>
       </section>

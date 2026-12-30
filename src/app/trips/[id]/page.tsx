@@ -1091,7 +1091,7 @@ function TripDetailContent() {
             <div className="border-2 border-[#13212B] bg-white p-5">
               <p className="font-mono text-[11px] tracking-[0.14em] text-[#1F6F78] mb-1.5">BEEN SOMEWHERE?</p>
               <p className="font-serif text-[24px] leading-tight mb-2">Share yours</p>
-              <p className="text-[15px] text-[#3A4A54] mb-4">Paste your notes and AI does the typing. Every trip makes the library more useful for the next traveler.</p>
+              <p className="text-[15px] text-[#3A4A54] mb-4">Record it with the tripshare app as you travel, or add it afterwards from your photos. Every trip makes the library more useful for the next traveler.</p>
               <Link href="/trips/import" className="inline-flex items-center min-h-[48px] px-5 bg-[#13212B] text-[#F8F6F1] font-mono text-xs tracking-[0.1em] hover:bg-[#24394A]">SHARE A TRIP →</Link>
             </div>
           </aside>

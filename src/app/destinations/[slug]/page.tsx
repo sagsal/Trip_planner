@@ -122,7 +122,7 @@ export default async function DestinationPage({ params }: { params: Promise<{ sl
         <div className="mt-16 border border-[#13212B] bg-white px-5 py-5 flex flex-wrap items-center justify-between gap-4">
           <div className="min-w-0 flex-[1_1_260px]">
             <p className="font-serif text-[24px] leading-tight">Been to {d.country}?</p>
-            <p className="text-[15px] text-[#5B6A73] mt-1">Share your trip in 5 minutes: paste your notes and AI does the typing.</p>
+            <p className="text-[15px] text-[#5B6A73] mt-1">Share your trip: build it from your photos or type it in.</p>
           </div>
           <Link href="/trips/import" className="inline-flex items-center min-h-[48px] px-5 border border-[#13212B] font-mono text-xs tracking-[0.1em] hover:bg-[#13212B] hover:text-[#F8F6F1]">SHARE YOUR TRIP</Link>
         </div>

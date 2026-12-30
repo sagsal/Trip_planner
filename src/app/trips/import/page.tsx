@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { FEATURES } from '@/lib/features';
-import { Upload, FileSpreadsheet, AlertTriangle, ArrowRight, ArrowLeft, Sparkles, Camera } from 'lucide-react';
+import { Upload, FileSpreadsheet, AlertTriangle, ArrowRight, ArrowLeft, Sparkles, Camera, Smartphone, PenLine } from 'lucide-react';
 import { readPhotoPoint, type PhotoPoint } from '@/lib/photoMeta';
 import { readSpreadsheet, readFileAsText, rowsToTrip, IMPORT_STORAGE_KEY, type ImportedTrip } from '@/lib/tripImport';
 
@@ -231,14 +231,23 @@ export default function ImportTripPage() {
         <Link href="/account" className="inline-flex items-center gap-1 font-mono text-xs tracking-[0.1em] text-[#5B6A73] hover:text-[#13212B] py-2 mb-4">
           <ArrowLeft className="w-4 h-4" /> MY JOURNAL
         </Link>
-        <p className="font-mono text-xs tracking-[0.14em] text-[#1F6F78] mb-3">SHARE A TRIP IN 5 MINUTES</p>
-        <h1 className="text-[40px] sm:text-[52px] font-normal leading-[1.05] tracking-[-0.02em] mb-4">Paste your notes. We’ll do the typing.</h1>
+        <p className="font-mono text-xs tracking-[0.14em] text-[#1F6F78] mb-3">SHARE A TRIP</p>
+        <h1 className="text-[40px] sm:text-[52px] font-normal leading-[1.05] tracking-[-0.02em] mb-4">Add a trip you’ve taken</h1>
         <p className="font-serif text-xl text-[#3A4A54] mb-8">
-          An itinerary email, notes from your phone, a message you sent a friend: paste whatever you have. AI fills in the cities, days, hotels, restaurants and activities, and you check it before anything is shared.
+          Record it with the app as you travel, or add it afterwards from your photos or by typing it in. Either way you check every place, add your thoughts, and choose when to publish.
         </p>
 
-        {/* The main way: paste */}
-        {aiAvailable ? (
+        {/* While travelling: the app */}
+        <div className="border-2 border-[#13212B] bg-white p-4 sm:p-5 mb-6">
+          <p className="font-mono text-[11px] tracking-[0.12em] text-[#1F6F78] mb-1.5">AS YOU TRAVEL</p>
+          <p className="flex items-center gap-2 font-serif text-[22px]"><Smartphone className="w-5 h-5 text-[#1F6F78]" /> Record it with the tripshare app</p>
+          <p className="text-sm text-[#5B6A73] mt-1">Tap Start when your trip begins. The app notices the hotels, restaurants and sights you stop at, and shows you the photos you took at each one. At the end, keep what you want, add a comment or a star rating, and publish. It can also build a past trip from the photos on your phone.</p>
+          <p className="text-sm text-[#13212B] mt-3"><b>Coming soon to the App Store for iPhone.</b> Same account as this site.</p>
+        </div>
+
+        <p className="font-mono text-[11px] tracking-[0.12em] text-[#1F6F78] mb-2">AFTER THE TRIP</p>
+        {/* Paste notes / upload a file (switched off for now: see FEATURES.notesImport) */}
+        {!FEATURES.notesImport ? null : aiAvailable ? (
           <div className="border border-[#13212B] bg-white p-4 sm:p-5 mb-6">
             <label htmlFor="notes" className="block font-serif text-[22px] mb-2">Your trip notes</label>
             <textarea
@@ -275,7 +284,7 @@ export default function ImportTripPage() {
 
         {/* Build it from photos */}
         <div className="border border-[#13212B] bg-white p-4 sm:p-5 mb-6">
-          <p className="flex items-center gap-2 font-serif text-[22px]"><Camera className="w-5 h-5 text-[#1F6F78]" /> Or build it from your photos</p>
+          <p className="flex items-center gap-2 font-serif text-[22px]"><Camera className="w-5 h-5 text-[#1F6F78]" /> Build it from your photos</p>
           <p className="text-sm text-[#5B6A73] mt-1">Pick the photos from your trip. We read when and where each one was taken and find the hotels, restaurants and sights. Your photos stay on your device: only the time and place are used.</p>
           <div className="mt-4 flex flex-wrap items-end gap-3">
             <label className="flex flex-col gap-1">
@@ -351,6 +360,15 @@ export default function ImportTripPage() {
           </div>
         )}
 
+        {/* Type it in */}
+        <div className="border border-[#13212B] bg-white p-4 sm:p-5 mb-8 flex flex-wrap gap-x-6 gap-y-3 items-center justify-between">
+          <div className="min-w-0 flex-[1_1_260px]">
+            <p className="flex items-center gap-2 font-serif text-[22px]"><PenLine className="w-5 h-5 text-[#1F6F78]" /> Type it in</p>
+            <p className="text-sm text-[#5B6A73] mt-1">City by city: where you stayed, where you ate and what you did. Place names fill in as you type.</p>
+          </div>
+          <Link href="/trips/new" className={`${BTN} bg-[#13212B] text-[#F8F6F1] hover:bg-[#24394A]`}>Open the form <ArrowRight className="w-4 h-4" /></Link>
+        </div>
+
         {/* Other ways */}
         <h2 className="font-mono text-[11px] tracking-[0.14em] text-[#5B6A73] font-normal pb-3 border-b border-[#13212B]">OTHER WAYS TO SHARE</h2>
         <ul>
@@ -367,13 +385,6 @@ export default function ImportTripPage() {
               <p className="text-sm text-[#5B6A73]">No notes? Tell us about it in a 15-minute chat and we’ll write it up for you to check.</p>
             </div>
             <a href="mailto:hello@tripshare.org?subject=Can%20you%20write%20up%20my%20trip%3F" className={`${BTN} border border-[#13212B] hover:bg-[#13212B] hover:text-[#F8F6F1]`}>Ask for a chat</a>
-          </li>
-          <li className="py-4 border-b border-[#E2DDD5] flex flex-wrap gap-x-6 gap-y-2 items-center justify-between">
-            <div className="min-w-0 flex-[1_1_260px]">
-              <p className="font-serif text-xl">Type it yourself</p>
-              <p className="text-sm text-[#5B6A73]">Fill in the trip form city by city.</p>
-            </div>
-            <Link href="/trips/new" className={`${BTN} border border-[#13212B] hover:bg-[#13212B] hover:text-[#F8F6F1]`}>Open the form</Link>
           </li>
         </ul>
       </div>

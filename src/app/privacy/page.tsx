@@ -20,7 +20,7 @@ export default function PrivacyPage() {
           <li><b>Your account:</b> your name, email address and password. Passwords are stored scrambled (hashed), so we can’t read them.</li>
           <li><b>About you (optional):</b> the region and country you’re from and your age bracket, if you choose to give them.</li>
           <li><b>What you add:</b> your trips (countries, cities, month and year, number of days, flights, hotels, restaurants, activities, ratings, reviews, notes and links), My plans (planned trips and saved places), and comments you post in Advice.</li>
-          <li><b>What you type into AI features:</b> for example a description in “Describe it”, a question to the trip finder, a request to Fill with AI, or notes you import.</li>
+          <li><b>What you type into AI features:</b> for example a description in “Describe it”, a question to the trip finder, or a request to Fill with AI.</li>
           <li><b>In the tripshare app:</b> see “The tripshare app” below for what the app does with your location and photos.</li>
           <li><b>Technical information:</b> a sign-in cookie that keeps you signed in, small settings saved in your browser (such as tour progress or a closed announcement), and standard server logs (such as IP address, browser type and time of a request) used for security and fixing problems.</li>
         </ul>

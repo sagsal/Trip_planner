@@ -15,6 +15,8 @@ export const FEATURES = {
   tour: false,
   /** "Email your trip to trips@tripshare.org": switch on once inbound email (MX, Resend receiving, webhook) is set up */
   emailIn: false,
+  /** "Paste your notes" / upload a file, read by AI. Off: trips come from the app, from photos, or the form */
+  notesImport: false,
   /** Destinations in the menu (the pages stay live for search engines) */
   destinationsInMenu: false,
 } as const;

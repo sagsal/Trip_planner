@@ -434,7 +434,7 @@ function AccountContent() {
               <p className="font-mono text-[11px] tracking-[0.14em] text-[#1F6F78] mb-2">YOUR FIRST STEP</p>
               <h2 className="font-serif font-normal text-[28px] sm:text-[32px] leading-tight mb-2">Share one trip you’ve taken</h2>
               <p className="text-[16px] text-[#3A4A54]">
-                Paste your notes, an itinerary email or a spreadsheet, and AI does the typing. You check it before anything is public.
+                Build it from your photos or type it in, or record your next one with the tripshare app. You check it before anything is public.
                 The first 50 people to share a trip become founding contributors.
               </p>
             </div>

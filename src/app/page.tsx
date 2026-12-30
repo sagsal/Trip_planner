@@ -17,9 +17,9 @@ const ACCENT = '#1F6F78';
 const HATCH = { background: 'repeating-linear-gradient(135deg, #EFEBE3 0 1px, #F6F3EC 1px 12px)' };
 
 const STEPS = [
-  { n: '01', title: 'Paste your notes', text: 'Phone notes, an itinerary email, a message you sent a friend, a spreadsheet. Whatever you have, in any order.' },
-  { n: '02', title: 'Check what AI typed up', text: 'AI sorts it into cities and days: where you stayed, ate and what you did. Fix anything, add a line or two of your own.' },
-  { n: '03', title: 'Publish it', text: 'Your trip joins the library for anyone planning the same place. Your name shows only if you choose, and you can delete it any time.' },
+  { n: '01', title: 'Record it as you travel', text: 'Tap Start in the tripshare app. It notices the hotels, restaurants and sights you stop at, with the photos you took at each one.' },
+  { n: '02', title: 'Or add it afterwards', text: 'Build a past trip from your photos, or type it in city by city. Place names, maps and photos fill in for you.' },
+  { n: '03', title: 'Check it and publish', text: 'Keep what belongs, add a comment or a star rating, then publish. Your name shows only if you choose, and you can delete it any time.' },
 ];
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
@@ -318,11 +318,11 @@ function HomeContent() {
         <div className="max-w-[1200px] mx-auto px-5 sm:px-8 py-14 sm:py-[72px] flex flex-wrap gap-8 sm:gap-12">
           <div className="flex-[1_1_240px] min-w-0 flex flex-col gap-3.5">
             <p style={MONO} className="text-xs tracking-[0.14em] text-[#5B6A73]">HOW SHARING WORKS</p>
-            <h2 style={SERIF} className="font-normal text-[40px] sm:text-[44px] leading-[1.05] tracking-[-0.015em]">Five minutes, three steps</h2>
+            <h2 style={SERIF} className="font-normal text-[40px] sm:text-[44px] leading-[1.05] tracking-[-0.015em]">During the trip, or after</h2>
             <p className="text-[15px] leading-relaxed text-[#3A4A54]">
               The goal: the largest database of real itineraries from actual trips. Not ads or top-ten lists, but what people really did, and what they’d skip.
             </p>
-            <Link href="/trips/import" style={{ ...MONO, color: ACCENT }} className="text-xs tracking-[0.1em] py-2">START WITH YOUR NOTES →</Link>
+            <Link href="/trips/import" style={{ ...MONO, color: ACCENT }} className="text-xs tracking-[0.1em] py-2">ADD A TRIP →</Link>
           </div>
           <ol className="flex-[3_1_560px] min-w-0 border-t border-[#13212B]">
             {STEPS.map((s) => (

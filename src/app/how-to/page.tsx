@@ -2,33 +2,36 @@ import Link from 'next/link';
 import type { ReactNode } from 'react';
 
 /**
- * How it works: the guide to sharing a trip, and what the site is for.
+ * How it works: the guide to sharing a trip (with the app as you travel, or afterwards from photos or the form), and what the site is for.
  * (The longer guide covering My plans and Advice is in the branch snapshot/full-site-2026-11-30.)
  */
 export const metadata = {
   title: 'How it works · tripshare',
-  description: 'tripshare is building the largest database of real itineraries from actual trips. Here’s how to share yours in about five minutes.',
+  description: 'tripshare is building the largest database of real itineraries from actual trips. Record yours with the app as you travel, or add it afterwards from your photos.',
 };
 
 const MONO = 'font-mono uppercase tracking-[0.12em]';
 
 const STEPS: { title: string; body: ReactNode }[] = [
-  { title: 'Create a free account', body: <>Just your name, email and a password. No card, no ads.</> },
+  { title: 'Create a free account', body: <>Just your name, email and a password. No card, no ads. The same account works on this site and in the app.</> },
   {
-    title: 'Give us your notes, however they are',
+    title: 'Record it as you travel, with the app',
     body: <>
-      On <Link href="/trips/import" className="underline underline-offset-2">Share a trip</Link>, paste anything you have: phone notes, an itinerary email,
-      a message you sent a friend. Or upload a spreadsheet or Word document.
-      Rather type it yourself? There’s a form for that too.
+      Tap Start in the tripshare app when your trip begins and travel as usual. It notices the hotels, restaurants and sights you stop at,
+      and the photos you took at each one. A short stop that might not matter waits under “Maybe” instead of cluttering your list.
+      The iPhone app is coming soon to the App Store.
     </>,
   },
   {
-    title: 'Check what AI typed up',
-    body: <>AI sorts your notes into cities and days: where you stayed, where you ate and what you did. It tells you what it wasn’t sure about. Fix anything and add a line or two in your own words.</>,
+    title: 'Or add it afterwards',
+    body: <>
+      Already home? On <Link href="/trips/import" className="underline underline-offset-2">Share a trip</Link>, build it from your photos:
+      we read when and where each photo was taken and find the places. Or type it in city by city, with place names, maps and photos filling in as you go.
+    </>,
   },
   {
-    title: 'Publish it',
-    body: <>Your trip joins the library for anyone planning the same place. Or keep it as a draft, or private, until you’re ready.</>,
+    title: 'Check it, add your thoughts, publish',
+    body: <>Remove anything that doesn’t belong, fix a place, and add a line, a star rating or one of your own photos. Then publish it, or keep it as a draft or private until you’re ready.</>,
   },
 ];
 
@@ -60,7 +63,7 @@ export default function HowToPage() {
 
         <section className="mt-14">
           <div className="flex flex-wrap items-baseline justify-between gap-3 pb-3 border-b border-[#13212B]">
-            <h2 className="font-serif font-normal text-[30px] sm:text-[36px]">Share a trip in about five minutes</h2>
+            <h2 className="font-serif font-normal text-[30px] sm:text-[36px]">Share a trip, during it or after</h2>
             <span className={`${MONO} text-[11px] text-[#5B6A73]`}>4 steps</span>
           </div>
           <ol>
